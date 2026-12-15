@@ -1,0 +1,22 @@
+# Bridge repo: track only what the app needs to run.
+# Everything else (design, docs, research, evals, voice check, case study
+# captures) stays local. Allowlist: ignore every top-level entry, then
+# re-include the app and the files that explain the repo.
+/*
+!/.gitignore
+!/web/
+!/README.md
+!/CLAUDE.md
+
+# Inside web/, web/.gitignore handles node_modules, .next, build output.
+
+# Never commit secrets or caches, anywhere
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+*.pyc
+.promptfoo/
+.DS_Store
+Thumbs.db

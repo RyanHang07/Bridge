@@ -1,0 +1,256 @@
+import { gsap } from "@/lib/gsap";
+import { howItWorks as hiw } from "@/content/hero";
+import { WordCheckScreen } from "@/components/app-screens/WordCheck";
+import { FamilySummaryScreen } from "@/components/app-screens/FamilySummary";
+import { ApproveScreen } from "@/components/app-screens/Approve";
+import { BaCardScreen } from "@/components/app-screens/BaCard";
+import { COLOR, LILAC_WASH } from "@/lib/colors";
+
+// How it works, "moving window" v3 (design/motion-picks.md): Mom's phone stays still while tall
+// windows scroll up behind it. The phone only shows through a window (it is masked out in the
+// gaps), and its screen is split at each window edge, so every screen change happens out of sight.
+// It continues the hero's own scrubbed timeline, so the hand-off from the hero has no seam.
+
+// Window geometry, as shares of the stage height. Window 0 is the hero's beat 4 window.
+const WIN_TOP = 0.11;
+const WIN_H = 0.82;
+const GAP = 0.06;
+const STEP = WIN_H + GAP;
+
+// Timing, in the hero timeline's seconds.
+export const HIW = {
+  hold0: 1.0, // the upload step plays before the first move
+  move: 1.2, // one window to the next
+  hold: 0.9, // each later step's own beat
+  end: 1.2, // a last hold on Bà's screen
+};
+export const hiwLength = HIW.hold0 + 4 * HIW.move + 3 * HIW.hold + HIW.end;
+const moveAt = (i: number) => HIW.hold0 + i * (HIW.move + HIW.hold); // move i takes step i to i+1
+
+const WINDOWS = [
+  { bg: "linear-gradient(160deg, #F7E9E2, #EBD3C8)", dark: false },
+  { bg: "#F3E6DF", dark: false },
+  { bg: LILAC_WASH("60% 70% at 80% 30%", "60% 70% at 30% 80%"), dark: false },
+  { bg: COLOR.shadowGrey, dark: true },
+  { bg: COLOR.clay, dark: true },
+];
+
+// ---------- Markup ----------
+
+/** The left column: the chapter title, progress, and one block of text per step. */
+export function HowText() {
+  return (
+    <div data-hiw="" className="absolute top-[22vh] left-8 z-30 w-[min(460px,40vw)] xl:left-14" style={{ visibility: "hidden" }}>
+      {/* The chapter title doubles as the step name: "How it works" on the first step, then each
+          step's own name swaps into its place (Ryan, Dec 14), so there is no separate label line. */}
+      <h2 className="relative h-[1.25em] overflow-hidden font-display text-[22px] tracking-[-0.03em] text-shadow-grey">
+        <span className="sr-only">{hiw.title}</span>
+        {hiw.steps.map((s, i) => (
+          <span key={s.label} aria-hidden="true" data-name={i} className="absolute inset-x-0 top-0 block whitespace-nowrap">
+            {s.name}
+          </span>
+        ))}
+      </h2>
+      <div aria-hidden="true" className="mt-4 flex gap-2">
+        {hiw.steps.map((s, i) => (
+          <span key={s.label} className="relative h-1 w-8 overflow-hidden rounded-full bg-line">
+            <span data-dot={i} className="absolute inset-0 origin-left rounded-full bg-clay" />
+          </span>
+        ))}
+      </div>
+      <div aria-hidden="true" className="relative mt-10 h-[300px]">
+        {hiw.steps.map((s, i) => (
+          <div key={s.label} data-step={i} className="absolute inset-0">
+            <h3 className="overflow-hidden pb-[0.08em] font-display text-[44px] leading-[1.06] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[50px]">
+              <span data-line="" className="block">
+                {s.title}
+              </span>
+            </h3>
+            <p className="mt-4 overflow-hidden text-[19px] leading-[1.5] text-pretty text-body">
+              <span data-line="" className="block">
+                {s.body}
+              </span>
+            </p>
+          </div>
+        ))}
+      </div>
+      {/* The same steps for screen readers, in order, without the motion. */}
+      <ol className="sr-only">
+        {hiw.steps.map((s) => (
+          <li key={s.label}>
+            {s.label}. {s.title} {s.body}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** The windows. The wrapper rises in the hero's beat 4; the rail inside moves through the steps. */
+export function WindowRail() {
+  return (
+    <div data-window="" aria-hidden="true" style={{ visibility: "hidden" }} className="absolute inset-y-0 right-[4vw] z-0 w-[46vw]">
+      <div data-rail="" className="absolute inset-0 will-change-transform">
+        {WINDOWS.map((w, i) => (
+          <div
+            key={i}
+            data-win={i}
+            className="absolute inset-x-0 rounded-[44px]"
+            style={{ top: `${(WIN_TOP + i * STEP) * 100}%`, height: `${WIN_H * 100}%`, background: w.bg }}
+          >
+            <p className={`absolute top-6 left-7 font-mono text-[13px] ${w.dark ? "text-snow/75" : "text-smoky-rose"}`}>
+              {hiw.steps[i].label}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Screens 2 to 5 on Mom's phone. Each is clipped to the window it belongs to. */
+export function PhoneLayers() {
+  return (
+    <>
+      <WordCheckScreen />
+      <FamilySummaryScreen />
+      <ApproveScreen />
+      <BaCardScreen />
+    </>
+  );
+}
+
+// ---------- Motion ----------
+
+type Q = (sel: string) => Element[];
+
+/**
+ * Adds How it works to the hero's scrubbed timeline, starting at t0.
+ * `stage` is the sticky stage; `phoneWrap` and `phoneEl` are the hero's phone.
+ */
+export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { stage: HTMLElement; phoneWrap: HTMLElement; phoneEl: HTMLElement; reduced: boolean }) {
+  const { stage, phoneWrap, phoneEl, reduced } = els;
+  const rail = q("[data-rail]")[0] as HTMLElement;
+  const layers = [q("[data-app]")[0], ...q("[data-ly]")] as HTMLElement[];
+  const steps = q("[data-step]");
+  const FULL = "inset(0px 0px 0px 0px round 34px)";
+
+  // Places the rail at step f (0 to 4), splits the screen at the window edges, and masks the phone.
+  const view = { f: 0 };
+  const render = () => {
+    const f = view.f;
+    const H = stage.clientHeight;
+    gsap.set(rail, { y: -STEP * H * f });
+    if (f <= 0) {
+      // Before the first move the hero owns the phone: one full screen, no mask.
+      layers[0].style.clipPath = FULL;
+      for (let j = 1; j < layers.length; j++) layers[j].style.visibility = "hidden";
+      phoneEl.style.maskImage = phoneEl.style.webkitMaskImage = "";
+      return;
+    }
+    const pTop = phoneWrap.offsetTop;
+    const pH = phoneWrap.offsetHeight;
+    const sTop = pTop + 10;
+    const sH = pH - 20;
+    const gap = GAP * H;
+    const shown: [number, number][] = [];
+    layers.forEach((ly, j) => {
+      const top = H * (WIN_TOP + STEP * (j - f));
+      const bot = top + H * WIN_H;
+      // Each screen owns its window plus half of each gap, so the screens tile the phone exactly.
+      const it = Math.min(sH, Math.max(0, top - gap / 2 - sTop));
+      const ib = Math.min(sH, Math.max(0, sTop + sH - (bot + gap / 2)));
+      const gone = it + ib >= sH - 0.5;
+      ly.style.visibility = gone ? "hidden" : "visible";
+      ly.style.clipPath = `inset(${it.toFixed(1)}px 0px ${ib.toFixed(1)}px 0px)`;
+      // Where this window overlaps the phone, in the phone's own coordinates.
+      const a = Math.max(0, top - pTop);
+      const b = Math.min(pH, bot - pTop);
+      if (b > a) shown.push([a, b]);
+    });
+    // The phone shows only through the windows: transparent in the gaps and past the ends.
+    const F = 1.5;
+    const stops: string[] = [];
+    let last = 0;
+    shown.forEach(([a, b]) => {
+      stops.push(`transparent ${last}px`, `transparent ${Math.max(last, a - F)}px`, `#000 ${a}px`, `#000 ${b}px`, `transparent ${b + F}px`);
+      last = b + F;
+    });
+    stops.push(`transparent ${Math.max(last, pH)}px`);
+    const mask = shown.length ? `linear-gradient(to bottom, ${stops.join(", ")})` : "linear-gradient(transparent, transparent)";
+    phoneEl.style.maskImage = phoneEl.style.webkitMaskImage = mask;
+  };
+
+  // The text for step i swaps in as the gap crosses the phone, halfway through move i - 1.
+  const swapAt = (i: number) => t0 + moveAt(i - 1) + HIW.move / 2;
+  const holdStart = (i: number) => (i === 0 ? t0 : t0 + moveAt(i - 1) + HIW.move);
+  const holdLen = (i: number) => (i === 0 ? HIW.hold0 : i === 4 ? HIW.end : HIW.hold);
+
+  gsap.set(q("[data-dot]"), { scaleX: 0 });
+  gsap.set(q('[data-dot="0"]'), { scaleX: 1 });
+  gsap.set(q("[data-up-bar]"), { scaleX: 0 });
+  gsap.set(q("[data-word]"), { opacity: 0.14 });
+
+  if (!reduced) {
+    steps.forEach((s, i) => i > 0 && gsap.set(s.querySelectorAll("[data-line]"), { yPercent: 110 }));
+    q("[data-name]").forEach((n, i) => i > 0 && gsap.set(n, { yPercent: 110 }));
+    for (let i = 0; i < 4; i++) {
+      tl.fromTo(view, { f: i }, { f: i + 1, duration: HIW.move, ease: "power1.inOut", onUpdate: render, immediateRender: false }, t0 + moveAt(i));
+    }
+    for (let i = 1; i < 5; i++) {
+      const at = swapAt(i);
+      tl.to(steps[i - 1].querySelectorAll("[data-line]"), { yPercent: -110, duration: 0.3, stagger: 0.04, ease: "power2.in" }, at - 0.32)
+        .to(steps[i].querySelectorAll("[data-line]"), { yPercent: 0, duration: 0.45, stagger: 0.06, ease: "power2.out" }, at)
+        .to(q(`[data-name="${i - 1}"]`), { yPercent: -110, duration: 0.3, ease: "power2.in" }, at - 0.32)
+        .to(q(`[data-name="${i}"]`), { yPercent: 0, duration: 0.45, ease: "power2.out" }, at)
+        .to(q(`[data-dot="${i}"]`), { scaleX: 1, duration: 0.3, ease: "power2.out" }, at);
+    }
+  } else {
+    // Reduced motion: the windows cut between steps, and the text crossfades. No travel.
+    steps.forEach((s, i) => i > 0 && gsap.set(s, { autoAlpha: 0 }));
+    q("[data-name]").forEach((n, i) => i > 0 && gsap.set(n, { autoAlpha: 0 }));
+    for (let i = 1; i < 5; i++) {
+      const at = swapAt(i);
+      tl.fromTo(view, { f: i - 1 }, { f: i, duration: 0.01, onUpdate: render, immediateRender: false }, at)
+        .to(steps[i - 1], { autoAlpha: 0, duration: 0.3 }, at)
+        .to(steps[i], { autoAlpha: 1, duration: 0.3 }, at)
+        .to(q(`[data-name="${i - 1}"]`), { autoAlpha: 0, duration: 0.3 }, at)
+        .to(q(`[data-name="${i}"]`), { autoAlpha: 1, duration: 0.3 }, at)
+        .to(q(`[data-dot="${i}"]`), { scaleX: 1, duration: 0.3 }, at);
+    }
+  }
+
+  // Each screen's own beat, scrubbed while it sits in its window.
+  const beat = (i: number, at = 0.08, share = 0.8) => [holdStart(i) + holdLen(i) * at, holdLen(i) * share] as const;
+  {
+    const [s, d] = beat(0, 0.02, 0.85);
+    tl.fromTo(q("[data-up-photo]"), { autoAlpha: 0, scale: 0.92 }, { autoAlpha: 1, scale: 1, duration: d * 0.4, ease: "power2.out" }, s)
+      .fromTo(q("[data-up-row]"), { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: d * 0.3, ease: "power2.out" }, s + d * 0.3)
+      .to(q("[data-up-bar]"), { scaleX: 1, duration: d * 0.5 }, s + d * 0.5);
+  }
+  {
+    // Mom taps "deltoid" just before the step ends, so the window leaves on her answer.
+    const [s, d] = beat(1, 0.25, 0.3);
+    tl.fromTo(q("[data-chip-fill]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: d }, s);
+  }
+  {
+    const [s, d] = beat(2, -0.25, 1);
+    const words = q('[data-stream="en"] [data-word]');
+    tl.to(words, { opacity: 1, duration: 0.1, stagger: d / words.length }, s);
+  }
+  {
+    const [s, d] = beat(3, 0, 1);
+    tl.fromTo(q("[data-undo-seg]"), { scaleX: 1 }, { scaleX: 0, duration: d / 4, stagger: { each: d / 4, from: "end" } }, s);
+  }
+  {
+    const [s, d] = beat(4, -0.35, 0.95);
+    const words = q('[data-stream="vi"] [data-word]');
+    tl.to(words, { opacity: 1, duration: 0.1, stagger: d / words.length }, s);
+  }
+
+  // Keep the timeline exactly hiwLength long from t0, whatever the beats above add.
+  const end = t0 + hiwLength;
+  if (tl.duration() < end) tl.to({}, { duration: end - tl.duration() });
+
+  return { refresh: render };
+}
