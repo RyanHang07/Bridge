@@ -113,6 +113,7 @@ export function HeroScene() {
       gsap.set(flowers, { transformOrigin: "50% 50%" });
       q("[data-wing]").forEach((w) => gsap.set(w, { transformOrigin: "100% 45%" }));
       q("[data-wing-far]").forEach((w) => gsap.set(w, { transformOrigin: "100% 85%" }));
+      q("[data-bird-face]").forEach((f) => gsap.set(f, { transformOrigin: "24.5px 100%" }));
 
       // ---- Arrival: vines grow on, then the family flies in (plays once, by time) ----
       const arrival = gsap.timeline({ paused: true, defaults: { ease: OUT } });
@@ -189,9 +190,24 @@ export function HeroScene() {
         const list: gsap.core.Animation[] = [];
         BIRDS.forEach((b, i) => {
           const tl = gsap.timeline({ repeat: -1, repeatDelay: 3.5 + i * 0.9, delay: 1 + i * 1.3 });
+          const body = one(`[data-bird-body="${b.name}"]`);
+          const face = one(`[data-bird-face="${b.name}"]`);
+          const wing = one(`[data-wing="${b.name}"]`);
+          // A hop that turns the bird around: up with a quick flap, flip at the top, land with a small settle.
+          const hop = (to: 1 | -1) =>
+            gsap
+              .timeline()
+              .to(body, { y: -6, duration: 0.17, ease: "power2.out" })
+              .to(wing, { rotation: 38, duration: 0.12, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0)
+              .set(face, { scaleX: to }, 0.15)
+              .to(body, { y: 0, duration: 0.19, ease: "power2.in" }, 0.17)
+              .to(body, { y: 0.9, duration: 0.09, yoyo: true, repeat: 1, ease: "sine.out" });
           tl.to(one(`[data-head="${b.name}"]`), { rotation: i % 2 ? -9 : 8, transformOrigin: "25% 90%", duration: 0.35, ease: SWAP })
             .to(one(`[data-head="${b.name}"]`), { rotation: 0, duration: 0.45, ease: SWAP }, "+=1.4")
-            .to(one(`[data-wing="${b.name}"]`), { rotation: 10, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, "+=0.8");
+            .to(wing, { rotation: 10, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, "+=0.8")
+            .add(hop(-1), `+=${1.2 + i * 0.7}`)
+            .to(wing, { rotation: 12, duration: 0.16, yoyo: true, repeat: 3, ease: "sine.inOut" }, `+=${2.2 + (i % 2) * 1.1}`)
+            .add(hop(1), "+=1.6");
           list.push(tl);
         });
         q("[data-flower]").forEach((fl, i) => {
@@ -203,6 +219,84 @@ export function HeroScene() {
         return list;
       };
 
+      let userPaused = false;
+      let inView = true;
+      const syncIdle = () => idle.current.forEach((a) => a.paused(userPaused || !inView || mode !== "perched"));
+
+      // ---- Flight: the family leaves and comes back by time, not by scrub ----
+      // Scrolling past the first beat starts the fly-away, which then plays on its own. Faster scrolling
+      // (or a jump from the nav) speeds it up, so the birds are always gone before the phone arrives.
+      // Back at the top, they fly home facing the way they travel, and land.
+      let mode: "perched" | "leaving" | "away" | "returning" = "perched";
+      let flight: gsap.core.Timeline | null = null;
+      const pace = (v: number) => gsap.utils.clamp(1, 5, 1 + Math.abs(v) / 1400);
+      const flapLoop = (wing: Element, far: Element, dur: number) => [
+        gsap.to(wing, { keyframes: { rotation: [0, 70, -26, 70, -26, 70, -26, 70, -26, 70, -26, 60, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
+        gsap.to(far, { keyframes: { rotation: [0, -40, 18, -40, 18, -40, 18, -40, 18, -30, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
+      ];
+      const leave = (v: number) => {
+        if (reduced) return;
+        if (arrival.isActive()) arrival.progress(1);
+        flight?.kill();
+        mode = "leaving";
+        syncIdle();
+        flight = gsap.timeline({ onComplete: () => void (mode = "away") });
+        BIRDS.forEach((b, i) => {
+          const at = i * 0.12;
+          const wing = one(`[data-wing="${b.name}"]`);
+          const far = one(`[data-wing-far="${b.name}"]`);
+          flight!
+            .to(one(`[data-bird-body="${b.name}"]`), { y: 0, duration: 0.1 }, at)
+            .to(one(`[data-bird-face="${b.name}"]`), { scaleX: 1, duration: 0.01 }, at) // turn to face the way out
+            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 0, duration: 0.15 }, at + 0.08)
+            .to(far, { autoAlpha: 1, duration: 0.1 }, at)
+            .to(one(`[data-bird-scroll="${b.name}"]`), { x: 430 + i * 30, y: -260 - i * 25, rotation: -10, duration: 1.6, ease: "power1.in" }, at)
+            .add(flapLoop(wing, far, 1.6), at);
+        });
+        flight.timeScale(pace(v));
+      };
+      const comeBack = (v: number) => {
+        if (reduced) return;
+        flight?.kill();
+        mode = "returning";
+        flight = gsap.timeline({
+          onComplete: () => {
+            mode = "perched";
+            syncIdle();
+          },
+        });
+        BIRDS.forEach((b, i) => {
+          const at = (3 - i) * 0.15;
+          const wing = one(`[data-wing="${b.name}"]`);
+          const far = one(`[data-wing-far="${b.name}"]`);
+          const body = one(`[data-bird-body="${b.name}"]`);
+          flight!
+            .set(one(`[data-bird-face="${b.name}"]`), { scaleX: -1 }, 0) // facing home
+            .set(far, { autoAlpha: 1 }, 0)
+            .to(one(`[data-bird-scroll="${b.name}"]`), { x: 0, y: 0, rotation: 0, duration: 1.5, ease: "power2.out" }, at)
+            .add(flapLoop(wing, far, 1.45), at)
+            .to(far, { autoAlpha: 0, duration: 0.2 }, at + 1.3)
+            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 1, duration: 0.2 }, at + 1.2)
+            .fromTo(body, { y: 0 }, { y: 1.2, duration: 0.15, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, at + 1.45);
+        });
+        flight.timeScale(pace(v));
+      };
+      // Past this point (well before the phone arrives) the birds must be gone: a fly-away still
+      // under way is finished at once, so no bird is ever left in the scene.
+      const GONE_BY = 0.9;
+      function steer(t: number, v: number) {
+        if (t > 0.12 && (mode === "perched" || mode === "returning")) leave(v);
+        else if (t < 0.05 && (mode === "away" || mode === "leaving")) comeBack(v);
+        else if (flight && (mode === "leaving" || mode === "returning")) flight.timeScale(Math.max(flight.timeScale(), pace(v)));
+        if (t > GONE_BY && mode === "leaving") flight?.progress(1);
+      }
+      // Some moves skip the in-between updates (a reload partway down, a jump from the nav), so the
+      // birds also sync to wherever the page is, and jump straight to "away" when it's past GONE_BY.
+      const syncFlight = () => {
+        const st = tl.scrollTrigger;
+        if (st) steer(st.progress * TOTAL, 0);
+      };
+
       // ---- Scroll beats 1 to 4, scrubbed (so scrolling up plays them backward) ----
       const tl = gsap.timeline({
         defaults: { ease: "none" },
@@ -212,17 +306,14 @@ export function HeroScene() {
           end: "bottom bottom",
           scrub: 0.7,
           invalidateOnRefresh: true,
+          onUpdate: (self) => steer(self.progress * TOTAL, self.getVelocity()),
+          onRefresh: (self) => steer(self.progress * TOTAL, 0),
         },
       });
 
       if (!reduced) {
         // 1. Clear: the family flies off, the vines fade down, the haze lifts, the copy lifts away.
-        BIRDS.forEach((b, i) => {
-          const s = one(`[data-bird-scroll="${b.name}"]`);
-          tl.to(s, { x: 430 + i * 30, y: -260 - i * 25, rotation: -10, duration: 2.1, ease: "power1.in" }, 0.1 + i * 0.12)
-            .to(one(`[data-wing="${b.name}"]`), { keyframes: { rotation: [0, 70, -26, 70, -26, 70, -26, 70, -26, 70] }, duration: 2.1 }, 0.1 + i * 0.12)
-            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 0, duration: 0.2 }, 0.15 + i * 0.12);
-        });
+        // (The birds are not scrubbed: see "Flight" below.)
         tl.to(q("[data-vines-scroll]"), { autoAlpha: 0, y: 16, duration: 1.7, ease: "power1.in" }, 0.5)
           .fromTo(dither, { p: 0 }, { p: 1, duration: 2.7, ease: "power1.in", onUpdate: () => dither.render(), immediateRender: false }, 0.1)
           .to(q("[data-copy]"), { autoAlpha: 0, y: -70, duration: 1.6, ease: "power1.in" }, 0.2)
@@ -310,10 +401,7 @@ export function HeroScene() {
       if (tl.duration() < TOTAL) tl.to({}, { duration: TOTAL - tl.duration() });
       ScrollTrigger.addEventListener("refresh", drawHole);
 
-      // Idle only runs while the scene is still there (top ~20% of the scroll).
-      let userPaused = false;
-      let inView = true;
-      const syncIdle = () => idle.current.forEach((a) => a.paused(userPaused || !inView));
+      // Idle only runs while the scene is still there (top ~20% of the scroll) and the birds are perched.
       ScrollTrigger.create({
         trigger: root.current,
         start: "top top",
@@ -336,7 +424,8 @@ export function HeroScene() {
       };
 
       const unsub = loaderStore.onDone((how) => {
-        if (how === "flew" && !reduced) {
+        syncFlight();
+        if (how === "flew" && !reduced && mode === "perched") {
           arrival.eventCallback("onComplete", startIdle).play();
         } else {
           // Not at the hero (or reduced motion): land on the rest frame without the arrival.

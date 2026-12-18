@@ -17,8 +17,8 @@ import { COLOR, LILAC_WASH } from "@/lib/colors";
 // grows a touch as it rises, and the page underneath sinks back a touch and dims.
 //
 // Arrival (components/landing/hero/handoff.ts): the section is pulled up under the hero, so its clay
-// stage is already pinned while the hero's last window expands over the snow. The cards land as
-// a stacked deck in the first card's place and shuffle out into their line, then the panel rises
+// stage is already pinned while the hero's last window expands over the snow. The cards slide in
+// from the left as one evenly spaced train, done as the clay finishes opening, then the panel rises
 // from the bottom with the first card's content.
 // Leaving mirrors the phone hand-off (Ryan, Dec 14): after a short rest, the stage stays held
 // while the panel's content animates away, the snow panel expands to cover the whole page, and
@@ -93,19 +93,15 @@ export function CardCarousel() {
         });
         // One tween per element, not a stagger: a scrubbed stagger only sets its first target
         // before it starts.
-        // The deck lands in the first card's place (first card on top), then the cards shuffle
-        // out into their line, nearest first.
+        // The cards come in as a train: one line at their natural, even spacing, sliding in from
+        // off the left edge together and easing to a stop in their places just as the clay finishes
+        // opening (the end of HANDOFF.hole).
         const items = q("[data-card-item]") as HTMLElement[];
-        const home = items[0];
+        const last = items[items.length - 1];
         const [c0, cd] = HANDOFF.cards;
-        const each = (cd * 0.3) / Math.max(1, items.length - 1);
-        const TILT = [0, -3, 2.5, -2, 3, -1.5];
-        items.forEach((el, i) => {
-          const dx = () => home.offsetLeft - el.offsetLeft;
-          const tilt = TILT[i % TILT.length];
-          entry
-            .fromTo(el, { x: dx, y: 22, rotation: tilt, autoAlpha: 0 }, { x: dx, y: 0, rotation: tilt, autoAlpha: 1, duration: cd * 0.2, ease: "power2.out" }, c0)
-            .fromTo(el, { x: dx, rotation: tilt }, { x: 0, rotation: 0, duration: cd * 0.45, ease: "power3.inOut", immediateRender: false }, c0 + cd * 0.25 + i * each);
+        const off = () => -(last.offsetLeft + last.offsetWidth + 48);
+        items.forEach((el) => {
+          entry.fromTo(el, { x: off, autoAlpha: 1 }, { x: 0, duration: cd, ease: "power2.out" }, c0);
         });
         const [p0, pd] = HANDOFF.panel;
         entry.fromTo(q("[data-panel-wrap]"), { yPercent: 100 }, { yPercent: 0, duration: pd, ease: "power3.out" }, p0);

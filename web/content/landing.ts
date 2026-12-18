@@ -21,6 +21,7 @@ export const footer = {
       title: "More",
       links: [
         { label: "The research", href: "#research-title" },
+        { label: "References", href: "/references" },
         { label: "Ryan Hang", href: "https://ryanhang.io" },
         { label: "Back to top", href: "#top" },
       ],

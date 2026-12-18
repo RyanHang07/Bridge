@@ -5,13 +5,14 @@ Portfolio project by Ryan Hang, built to learn AI product engineering and design
 ## People in the product
 - **Mom & Dad** (the parents) and **Kevin** (adult child): read English, want it efficient, organized, quick, in control. Their screens can be denser.
 - **Bà** (the elder): reads Vietnamese (or Spanish), not English. Her screen is short, familiar (Messenger-like), uses her name, never rushes. 64px buttons; 48px minimum elsewhere.
+- These names are personas for docs and the case study. **App copy uses generic roles (Dec 17):** "you" (whoever uses the app), "a caregiver" (the one who approves), "your loved one" (the elder). The elder's own screen still greets them by their name from the note.
 
 ## Non-negotiables
 - Synthetic data only. Demo mode. Bring-your-own-key for Claude and Gemini (week 4).
 - **Explain, never diagnose.** Only facts from the note; no new advice.
-- **Never guess.** Unclear items are flagged for Mom to confirm. A missing part of the page stops the run.
+- **Never guess.** Unclear items are flagged for the user to confirm; the run sends them to each check as it comes up (no skip). A missing part of the page is flagged, not a stop (changed Dec 17): the user can retake or continue, and anything from the missing lines is marked "not read", never filled in.
 - Every claim shows a source line ("From note, lines 11 to 12").
-- Kevin approves before anything is shared to Bà, with a 10 second undo. (Mom only confirms words Bridge couldn't read in the photo.)
+- A caregiver (Kevin) approves before anything is shared to Bà, with a 10 second undo. (Other family members only confirm words Bridge couldn't read in the photo.)
 - The 911 banner is never gated and never blends with the brand (red #C62828 only for urgent).
 - Interpreter handoff when back-translation is weak (holds only that line).
 - Bà's screen always says "AI translation, not reviewed by a translator" in her language. Kevin's approval is a sharing decision, not a translation review.
@@ -30,6 +31,8 @@ read photo → (Mom confirms unclear words) → parse → simplify → translate
 - Voice: Gemini TTS only (gemini-3.8-flash-tts). Voices: Vietnamese vi-vn-assistant-4 with the Southern style prompt, Spanish es-419-tutor-3, English achird or vindemiatrix (family's choice). Spell out numbers and units in words before audio, every language (confirmed Dec 8 voice check); the screen still shows numerals; phone voice as fallback; demo audio pre-generated.
 - Brand core feelings: connected, trusted, relieved, clear. Avoid: clinical, rushed, alarming, childish, cold, confusing, techy, salesy.
 - Palette and type: `design/tokens.md` (Snow, Shadow Grey, Clay Soil, Smoky Rose, Spectrum Blue #4F4FFF; Sora + Hanken Grotesk).
+- App design review (Dec 17): on the Claude Design canvas "Bridge app designs v1" (https://claude.ai/artifact/5UHgupWtMijKNbusR8fj1x), not the `/designs` page. Decided there: result tabs Summary / Cards / Note; the summary is one box grouped by section (sections come from the model), each sentence ending in an inline `[line]` source; safety flags first, the rest collapsed; the medicine card keeps 2 labelled lines (Take, For), no "Call doctor if"; the elder's Hello screen has one- and two-button versions to test. Motion audit covers the app only for now.
+- Talking logo (Dec 17): `web/components/app/TalkingMark.tsx`, moods rest, smile (the gap curves up, plays once), thinking (slight two-way sway, random piece pulses), speaking (gentle, on the smile) and heads up (turns Spectrum blue = the chat needs your input). Springs with no bounce, never frowns, still poses under reduced motion, never near the 911 card. This knowingly bends LOGO.md (recolor, slight rotation) for the avatar only.
 - Bà's card limits (research-backed, see `docs/research/word-limits.md`): one medicine per card, at most 3 labelled lines (Take, For, Call doctor if), 35 English words, 45 Spanish, no Vietnamese word cap, audio 20 s or less. Named times, never "BID" or "every X hours". If facts don't fit, split the card; never drop a fact.
 
 ## Where things are
@@ -50,7 +53,7 @@ read photo → (Mom confirms unclear words) → parse → simplify → translate
 - `web/public/audio/`: the two picked demo clips (Vietnamese vi-vn-assistant-4, Spanish es-419-tutor-3, metformin evening dose, numbers spelled out).
 - Git: `.gitignore` is an allowlist. Only `web/`, `README.md`, `CLAUDE.md` and `.gitignore` are tracked; everything else stays local.
 - `design/lab/`: the style lab and hero demos as single-file HTML prototypes (open `index.html` in a browser). Reference for porting, not production code. Their demo copy is not checked against Case 1.
-- `docs/HANDOFF-hero.md`: the hero build plan. `docs/HANDOFF-evals.md`: the eval run 3 plan (done). `docs/HANDOFF-evals-run4.md`: the eval run 4 plan (done).
+- `docs/HANDOFF-hero.md`: the hero build plan. `docs/HANDOFF-evals.md`: the eval run 3 plan (done). `docs/HANDOFF-evals-run4.md`: the eval run 4 plan (done). `docs/HANDOFF-app-week3.md`: **the current build plan (Week 3)**.
 
 ## Status (Dec 15, 2026)
 Done: bake-off and model picks (Spanish: Claude Sonnet 5.5, Vietnamese: Gemini 3.8 Flash), voice check, final logo (R20-07, lockup W4-05), locked type (Sora + Hanken), landing page research, style lab, landing page built through the footer, and **eval runs 3 and 4, ending with the pre-committed v2.6 final run (evals are finished for the case study)**.
@@ -70,9 +73,35 @@ Eval run 4 (Dec 14 to 15), prompt v2.4 (`evals/prompts/bridge-cards-v2.4.txt`, `
 - **v2.7 targeted check (after v2.6, `prompt-v2.7-changes.md`):** rule 2 says numbers on cards are digits. Spanish case 3 3/3 ("1 gota"), safety 14/14 both models (x1), Vietnamese case 3 1/1. Not a full-scope rerun.
 - App bugs for the audio text step: Vietnamese Take label reads "Uống" (drink) on eye drop cards; the Spanish speller says "uno gota".
 
-## Next steps (current plan; older plans are retired)
-1. **The app itself**, reusing the landing page's look. Bridge is mostly a mock app that proves sensible design; its functionality is shown through the demo on the hero, so the hero demo must follow the real flow and gates.
-2. **Case study write-up (after the app).** Ryan writes the "what I'd do differently" section of `case-study/eval-wrap-up.md` himself, then the page on ryanhang.io: problem, journey, decisions, findings, evals, before/after, limits.
+## Next steps (current plan, decided Dec 15; deadline Jan 3, 2027)
+The whole app gets built; **demo mode is the main way in**. Bring-your-own-key is the "try your own note" upgrade.
+
+### Week 3 (Dec 15 to 21), build plan: `docs/HANDOFF-app-week3.md`
+1. **Interpreter review.** Fill in `docs/review/interpreter-review.md`: languages, number of interpreters and background, which outputs they saw, the choppy lines, any safety issues.
+2. **Hero cleanup first**, so the landing page is presentable once it's deployed.
+3. **Deploy to Vercel early** and keep the live URL current from then on.
+4. **The app, beats 1 to 3:**
+   - Demo mode opens on **one strong case in both Vietnamese and Spanish** (case 1 unless Ryan picks another: it has the answer key, passes everything on the final prompt, and shows the metformin change, the lisinopril flag, low-sugar steps, the 911 card and the flu shot). Outputs from the final eval prompt, cached audio. Cases 2 and 3 stay in the evals.
+   - **Phone and desktop views** the user can swap between, and **two perspectives**: the family (Mom and Kevin) and Bà.
+   - Beat 1 Orient: scope screen (explains, never diagnoses; demo-data label), upload, unreadable-photo state.
+   - Beat 2 Ask: live progress steps (real, never fake delays) and the split view where every sentence links to its note line.
+   - Beat 3 Verify: "What does this say?" line-by-line back-translation, confidence flags, MedlinePlus source chips.
+   - Medication card: each medicine **named 3 ways** (what it's for, what it looks like, its name) and **illustrated pill pictures** (synthetic).
+   - Run 4 fixes: the Vietnamese Take label on eye drop cards ("Uống" means drink), the Spanish number speller ("uno gota"), and a distinct look for placeholders like "1 vez al día" with time pending.
+5. **Bring-your-own-key:** encrypted key settings (Web Crypto, AES-256-GCM, PBKDF2 600,000 iterations), keys sent only to the provider. Demo mode stays the default.
+6. **Light Figma:** storyboard of the 5 beats, a component sheet, and the medication card fixes. The built app is the hi-fi.
+7. **Talking logo (Week 3 stretch, otherwise after):** animate the mark so it reads like a mouth and use it as Bridge's avatar in the chat (speaking while a reply streams or audio plays, still when idle). Respect reduced motion, and keep it calm: never on the 911 banner.
+8. **Start recruiting 3 usability testers** (adult children of non-English-speaking parents or grandparents), since tests land over the holidays.
+
+### Week 4 to Jan 3 (Dec 22 to Jan 3)
+9. **The app, beats 4 and 5:** (includes the 911 caregiver ping, see the canvas sticky: the 911 card keeps one action; after the call, "Let [caregiver] know?" opens a pre-written SMS from their own phone; says "tapped", never "called"; demo never dials and labels it simulated; no automatic SMS before Jan 3) questions-for-the-clinic list, interpreter handoff, 911 banner with the phrase to say in Bà's language (never gated, never animated), Bà's audio with replay, approve-before-share with 10 s undo, Messenger-ready family update, questions saved for the next visit.
+10. **Teach-back:** picture choices after each section (never yes/no), framed as checking Bridge, not testing Bà.
+11. **3 structured usability tests** with the task script in `docs/claude-docs/plan-doc.md`, then **one revision round** on the top issues.
+12. **Case study:** Ryan writes the "what I'd do differently" section of `case-study/eval-wrap-up.md`, then the case study page (problem, journey, decisions, findings, evals, before/after, limits).
+13. **60-second demo video** of the demo mode flow.
+14. **Resume and portfolio entry** for Bridge.
+
+Cut or reduced: the full Figma set (storyboard, component sheet and card fixes only); no more eval runs.
 
 Stated limits (not being fixed): photo reading (check 2) untested; no test with an elder; the Southern accent of the audio unverified; judge calibrated on 20 rows; the last full run (v2.6) has Spanish whole notes 2/3 (one "una gota"; Vietnamese passes everything), and the v2.7 digits fix was checked on the failing note and safety tests only; promptfoo silently drops temperature 0 for gemini-3.8-flash, so Gemini ran at its default temperature in every run; real audio of the same card varies by up to about 4 s between takes; **the escalation-rate eval (interpreter handoff when back-translation is weak) was never built**, though the handoff is a non-negotiable. Human interpreters reviewed the run 3 outputs (over 90% confidence, a bit choppy but understandable): `docs/review/interpreter-review.md`.
 Parked: logo-to-arrow chip swap button, image hover effects, mobile layout, Figma medication card fixes, icons.
