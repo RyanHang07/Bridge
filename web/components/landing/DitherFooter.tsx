@@ -7,14 +7,16 @@ import { DITHER_CELL } from "@/components/ui/Dither";
 import { COLOR } from "@/lib/colors";
 import { footer } from "@/content/landing";
 
-// The footer (Ryan, Dec 14): the Bridge lockup (the mark, and the word "Bridge" cut from the
-// lockup's own Sora 700 outlines, both Clay at Ryan's request, the word's B as tall as the mark) in a thick clay dither, over a
-// light dither field shaped as two mountain ranges that thicken into solid ground, where the
-// links sit. Ripples come only from the pointer (bigger on a click) and stay local: a ring
-// reaches a short way around the pointer and fades, and it thickens the dither in proportion to
-// what is already there, so it swells the mountains and barely marks the empty sky. On the way in, every dot appears
-// at its own random moment, scrubbed to the scroll. The lockup keeps its shape and colour:
-// ripples change density only, so they never bend or move it.
+// The footer (Ryan, Dec 14; reworked Dec 17): a hairline cuts it off from the page. The Bridge
+// lockup (the mark, and the word "Bridge" cut from the lockup's own Sora 700 outlines, both Clay,
+// the word's B as tall as the mark) sits on the left in a thick clay dither, and the two link
+// columns sit on the right, inside the same field: a light dither that thickens smoothly from
+// the top to the bottom (a gradient, no shapes). Ripples come only from a cursor that is really
+// moving (a scroll or a page load never makes one). Like a point moving through water, the
+// cursor drops small rings close together along its path, so they overlap into a wake behind
+// it; each spreads a short way and fades, and a faster cursor leaves a slightly stronger wake. On the way in, every dot appears at
+// its own random moment, scrubbed to the scroll. Ripples change density only, so they never bend
+// or move the lockup.
 // Reduced motion: no ripples and no dotting in; the footer is simply there.
 //
 // Performance (researched Dec 14: dither footers and backgrounds render in a WebGL shader at a
@@ -24,31 +26,30 @@ import { footer } from "@/content/landing";
 // is on screen and something is moving, and the lockup is uploaded once as a small texture.
 
 const CELL = DITHER_CELL;
-const LOCKUP_W = 0.5; // the lockup's width as a share of the footer's width
-const LOCKUP_MAX = 640; // and at most this many CSS px
-const MAX_RIPPLES = 12;
-const RIPPLE_SPEED = 240; // CSS px per second
-const RIPPLE_WIDTH = 24; // CSS px, the ring's soft thickness
-const RIPPLE_LIFE = 1.8; // seconds
-const RIPPLE_REACH = 230; // CSS px: past this a ring has mostly faded
+const LOCKUP_W = 0.36; // the lockup's width as a share of the footer's width
+const LOCKUP_W_PHONE = 0.66; // on phones, where it sits alone above the links
+const LOCKUP_MAX = 520; // and at most this many CSS px
+const MAX_RIPPLES = 32;
+const RIPPLE_SPEED = 70; // CSS px per second: slow and calm
+const RIPPLE_WIDTH = 9; // CSS px, the ring's soft thickness
+const RIPPLE_LIFE = 1.6; // seconds
+const RIPPLE_REACH = 80; // CSS px: past this a ring has mostly faded
 
 const VERT = `
 attribute vec2 a;
 void main() { gl_Position = vec4(a, 0.0, 1.0); }
 `;
 
-// Cells are counted from the top left. uGround is where the solid ground starts (cells from the
-// top); the ridges and the lockup are placed in the area above it.
+// Cells are counted from the top left; the lockup sits on the left, the links on the right.
 const FRAG = `
 precision highp float;
 uniform vec2 uRes;        // canvas size in cells
 uniform float uCell;      // CSS px per cell
-uniform float uGround;    // first solid row, in cells
 uniform float uP;         // dotting in, 0 to 1
 uniform float uT;         // seconds
 uniform vec4 uR[${MAX_RIPPLES}]; // ripples: x, y (CSS px), start time, strength
 uniform sampler2D uMark;  // the lockup, one texel per cell
-uniform vec3 uRippleCol;  // the dots a ripple adds (the field's own tint)
+uniform vec3 uRippleCol;  // the deeper tint a ring gives the dots it passes
 
 const vec3 SNOW = vec3(1.0, 0.988, 0.980);
 const vec3 LIGHT = vec3(0.918, 0.827, 0.796);
@@ -61,9 +62,6 @@ float hash(vec2 p) {
 }
 float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
-float ridge(float px, float s, float mid, float amp) {
-  return mid + amp * (0.55 * sin(px * 0.0042 + s) + 0.3 * sin(px * 0.011 + s * 2.3) + 0.15 * sin(px * 0.027 + s * 4.1));
-}
 
 void main() {
   vec2 c = vec2(floor(gl_FragCoord.x), uRes.y - 1.0 - floor(gl_FragCoord.y));
@@ -78,15 +76,11 @@ void main() {
     if (onMark > 0.5) {
       col = bay < 0.86 ? CLAY : LIGHT;
     } else {
-      float v = c.y / uGround;
-      // Two ranges: a far, lighter one and a near, denser one, each thickening quickly below
-      // its ridge, then solid ground under them.
-      float far = 0.36 * smoothstep(0.0, 0.1, v - ridge(px.x, 1.3, 0.3, 0.17)); // its peaks rise into the lockup
-      float near = 0.78 * smoothstep(0.0, 0.12, v - ridge(px.x, 4.7, 0.58, 0.12));
-      float dens = max(far, near) + smoothstep(0.84, 0.98, v);
-      dens *= smoothstep(0.0, 0.1, v);
+      // A smooth gradient: empty at the hairline, thickening to almost solid at the bottom.
+      float v = c.y / uRes.y;
+      float dens = 0.92 * pow(smoothstep(0.02, 1.0, v), 1.35);
       float base = dens;
-      float local = 0.2 + 1.3 * min(dens, 0.8); // ripples follow the field: strong on it, faint off it
+      float ring = 0.0;
       for (int k = 0; k < ${MAX_RIPPLES}; k++) {
         vec4 r = uR[k];
         float age = uT - r.z;
@@ -94,12 +88,14 @@ void main() {
           float rad = age * ${RIPPLE_SPEED.toFixed(1)};
           float off = (distance(px, r.xy) - rad) / ${RIPPLE_WIDTH.toFixed(1)};
           float reach = rad / ${RIPPLE_REACH.toFixed(1)};
-          dens += r.w * local * exp(-off * off) * exp(-reach * reach) * (1.0 - age / ${RIPPLE_LIFE.toFixed(1)});
+          float fade = 1.0 - age / ${RIPPLE_LIFE.toFixed(1)};
+          ring += r.w * exp(-off * off) * exp(-reach * reach) * fade * fade;
         }
       }
       float th = bay * 0.65 + hash(c + 17.0) * 0.35;
-      if (th < base) col = LIGHT;
-      else if (th < dens) col = uRippleCol;
+      // Inside a ring, the dots there turn a shade deeper and a few more appear, so the ring
+      // reads on thin and thick parts of the gradient alike without changing its shape.
+      if (th < base + ring * 0.35) col = hash(c + 41.0) < ring ? uRippleCol : LIGHT;
     }
   }
   gl_FragColor = vec4(col, 1.0);
@@ -109,13 +105,11 @@ void main() {
 export function DitherFooter() {
   const root = useRef<HTMLElement>(null);
   const ref = useRef<HTMLCanvasElement>(null);
-  const linksRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const section = root.current;
     const canvas = ref.current;
-    const links = linksRef.current;
-    if (!section || !canvas || !links) return;
+    if (!section || !canvas) return;
     const reduced = prefersReducedMotion();
     // preserveDrawingBuffer keeps the last frame readable (the tests read it); the canvas only
     // redraws while something moves, so the cost is small.
@@ -143,12 +137,11 @@ export function DitherFooter() {
     const u = (n: string) => gl.getUniformLocation(prog, n);
     const uRes = u("uRes");
     const uCell = u("uCell");
-    const uGround = u("uGround");
     const uP = u("uP");
     const uT = u("uT");
     const uR = u("uR");
     gl.uniform1i(u("uMark"), 0);
-    gl.uniform3fv(u("uRippleCol"), [0.918, 0.827, 0.796]);
+    gl.uniform3fv(u("uRippleCol"), [0.776, 0.612, 0.580]); // a shade deeper than the field (#C69C94)
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -208,9 +201,10 @@ export function DitherFooter() {
       canvas.width = cols;
       canvas.height = rows;
       gl.viewport(0, 0, cols, rows);
-      // Solid ground starts at the links' first line, so they sit up in the dither's last rise.
-      const groundPx = h - links.offsetHeight + 72;
-      center = { x: w / 2, y: groundPx * 0.3 };
+      // The lockup sits in the left half, level with the link columns on the right; on narrow
+      // screens it centres above them.
+      const wide = w >= 900;
+      center = wide ? { x: w * 0.28, y: h * 0.42 } : { x: w / 2, y: h * 0.24 };
 
       const off = document.createElement("canvas");
       off.width = cols;
@@ -224,7 +218,7 @@ export function DitherFooter() {
       const wordW = word.w * ws;
       const gap = markH * 0.36;
       const total = markW + gap + wordW;
-      const k = Math.min(LOCKUP_MAX, w * LOCKUP_W) / CELL / total;
+      const k = Math.min(LOCKUP_MAX, w * (w < 768 ? LOCKUP_W_PHONE : LOCKUP_W)) / CELL / total;
       const left = center.x / CELL - (total * k) / 2;
       const top = center.y / CELL - (markH * k) / 2;
       o.drawImage(markImg, left, top, markW * k, markH * k);
@@ -235,33 +229,32 @@ export function DitherFooter() {
 
       gl.uniform2f(uRes, cols, rows);
       gl.uniform1f(uCell, CELL);
-      gl.uniform1f(uGround, Math.max(1, groundPx / CELL));
       ready = true;
       draw();
     };
 
-    // Pointer ripples: one every so often while moving, a bigger one on a click.
+    // Ripples only from a cursor that is really moving. Scrolling or a page load can fire a
+    // pointermove with no movement, so those (movementX and movementY both 0) are ignored, and
+    // touch never ripples.
     let lastMove = { x: -1e4, y: -1e4, t: 0 };
     const at = (e: PointerEvent) => {
       const r = canvas.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
     const onMove = (e: PointerEvent) => {
-      if (reduced || state.p < 0.6) return;
+      if (reduced || state.p < 0.6 || e.pointerType === "touch") return;
+      if (e.movementX === 0 && e.movementY === 0) return;
       const p = at(e);
       const t = now();
-      // Few and far between, so a sweep leaves a ring or two, not a stack of circles.
-      if (Math.hypot(p.x - lastMove.x, p.y - lastMove.y) < 90 || t - lastMove.t < 0.18) return;
+      // A small ring every few px of travel, so they run together into one wake.
+      const dist = Math.hypot(p.x - lastMove.x, p.y - lastMove.y);
+      const dt = t - lastMove.t;
+      if (dist < 16 || dt < 0.025) return;
+      const speed = dt < 1 ? dist / dt : 0; // px per second
       lastMove = { ...p, t };
-      addRipple(p.x, p.y, 0.45);
-    };
-    const onDown = (e: PointerEvent) => {
-      if (reduced || state.p < 0.6) return;
-      const p = at(e);
-      addRipple(p.x, p.y, 0.85);
+      addRipple(p.x, p.y, Math.min(0.6, 0.3 + speed * 0.0002));
     };
     section.addEventListener("pointermove", onMove, { passive: true });
-    section.addEventListener("pointerdown", onDown, { passive: true });
 
     const io = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
@@ -347,7 +340,6 @@ export function DitherFooter() {
       ro.disconnect();
       st?.kill();
       section.removeEventListener("pointermove", onMove);
-      section.removeEventListener("pointerdown", onDown);
       gl.deleteTexture(tex);
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
@@ -355,22 +347,24 @@ export function DitherFooter() {
   }, []);
 
   return (
-    <footer ref={root} data-footer="" className="relative h-[88svh] min-h-[640px] overflow-hidden bg-snow">
+    <footer ref={root} data-footer="" className="relative h-[72svh] min-h-[560px] overflow-hidden border-t border-line bg-snow">
       <canvas ref={ref} data-footer-dither="" aria-hidden="true" className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
       <h2 className="sr-only">{footer.heading}</h2>
-      {/* The links sit on the solid ground at the bottom of the field. */}
-      <div ref={linksRef} className="absolute inset-x-0 bottom-0 px-8 pt-2 pb-8 xl:px-14">
-        <div className="mx-auto grid max-w-[560px] grid-cols-2 gap-12">
+      {/* The links sit inside the dither, to the right of the lockup: centred on its middle (the
+          shader puts it at 42% of the height, 28% across, at most 260px either side) and spread
+          evenly over the space between its right edge and the page edge. On narrow screens they
+          sit under it. */}
+      <div className="absolute inset-x-8 top-[44%] flex justify-evenly max-md:inset-x-4 max-md:top-[38%] min-[900px]:inset-x-auto min-[900px]:top-[42%] min-[900px]:right-14 min-[900px]:left-[calc(28%+min(260px,18%))] min-[900px]:-translate-y-1/2">
           {footer.columns.map((col) => (
             <nav key={col.title} aria-label={col.title}>
-              <p className="font-mono text-[12px] text-body">{col.title}</p>
-              <ul className="mt-4 space-y-3">
+              <p className="font-mono text-[13px] text-body">{col.title}</p>
+              <ul className="mt-4 space-y-3 max-md:mt-1 max-md:space-y-0">
                 {col.links.map((l) => (
                   <li key={l.label}>
                     <a
                       href={l.href}
                       {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      className="rounded-md text-[16px] text-shadow-grey underline-offset-4 hover:text-clay hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
+                      className="rounded-md text-[18px] max-md:inline-flex max-md:min-h-12 max-md:items-center font-semibold text-shadow-grey underline-offset-4 hover:text-clay hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
                     >
                       {l.label}
                     </a>
@@ -379,9 +373,8 @@ export function DitherFooter() {
               </ul>
             </nav>
           ))}
-        </div>
-        <p className="mt-10 text-center text-[13px] text-body">{footer.note}</p>
       </div>
+      <p className="absolute inset-x-0 bottom-6 text-center text-[13px] text-shadow-grey">{footer.note}</p>
     </footer>
   );
 }

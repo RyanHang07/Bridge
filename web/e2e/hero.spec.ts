@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { credibility } from "../content/credibility";
-import { howItWorks, phone } from "../content/hero";
+import { approve, ba, upload, verify } from "../content/app";
 
 // Hero tests for the mark scene (docs/SCOPE-hero-mark-scene.md). Run with `npm run test:e2e`.
 // The product demo moved out of the hero; its Case 1 checks return with the How it works chapter.
@@ -27,9 +27,9 @@ async function arrived(page: Page) {
 }
 
 /** Scrolls with the mouse wheel (Lenis listens to wheel), to a fraction of the hero's scroll. */
-// The hero timeline: How it works ends at 16.2 s, the hand-off into the cards runs to 19.2 s
-// (HIW_AT 6.5 + hiwLength 9.7, then HANDOFF.length 3; components/landing/hero/).
-const HIW_END = 16.2 / 19.2;
+// The hero timeline: How it works ends at 18.3 s, the hand-off into the cards runs to 21.3 s
+// (HIW_AT 6.5 + hiwLength 11.8, then HANDOFF.length 3; components/landing/hero/).
+const HIW_END = 18.3 / 21.3;
 
 async function wheelTo(page: Page, fraction: number) {
   await page.mouse.move(700, 500);
@@ -158,10 +158,10 @@ test("scrolling carries the mark onto the phone, and scrolling back restores the
   await expect(page.locator("[data-copy]")).toHaveCSS("opacity", "0");
   await expect(page.locator("[data-app-content]")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-window]")).toHaveCSS("opacity", "1");
-  // The opened app shows the Case 1 flow's first screen, from content/hero.ts.
+  // The opened app shows the Case 1 flow's first screen, in the app's own words.
   const app = page.locator("[data-app-content]");
-  await expect(app).toContainText(phone.newVisit.title);
-  await expect(app).toContainText(phone.newVisit.slot);
+  await expect(app).toContainText(upload.title);
+  await expect(app).toContainText(upload.slot);
   for (const name of BIRDS) {
     expect(await offset(page, `[data-bird-scroll="${name}"]`), `${name} did not fly off`).toBeGreaterThan(100);
   }
@@ -170,7 +170,8 @@ test("scrolling carries the mark onto the phone, and scrolling back restores the
   await expect(page.locator("[data-copy]")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-vines-scroll]")).toHaveCSS("opacity", "1");
   for (const name of BIRDS) {
-    expect(await offset(page, `[data-bird-scroll="${name}"]`), `${name} did not come back`).toBeLessThan(1);
+    // The birds fly home on their own timing, so give them a moment to land.
+    await expect.poll(() => offset(page, `[data-bird-scroll="${name}"]`), { message: `${name} did not come back`, timeout: 5_000 }).toBeLessThan(1);
   }
 });
 
@@ -210,13 +211,13 @@ test("How it works: See how it works lands on step 1, and the windows carry the 
 
   await wheelTo(page, HIW_END);
   // Only Bà's screen is left on the phone, and it carries the translation label in Vietnamese.
-  await expect(page.locator('[data-ly="4"]')).toHaveCSS("visibility", "visible");
-  await expect(page.locator('[data-ly="4"]')).toContainText(howItWorks.ba.label);
-  for (const n of ["1", "2", "3"]) await expect(page.locator(`[data-ly="${n}"]`)).toHaveCSS("visibility", "hidden");
-  const lastLine = page.locator('[data-step="4"] [data-line]').last();
+  await expect(page.locator('[data-ly="5"]')).toHaveCSS("visibility", "visible");
+  await expect(page.locator('[data-ly="5"]')).toContainText(ba.vi.translated);
+  for (const n of ["1", "2", "3", "4"]) await expect(page.locator(`[data-ly="${n}"]`)).toHaveCSS("visibility", "hidden");
+  const lastLine = page.locator('[data-step="5"] [data-line]').last();
   expect(await lastLine.evaluate((n) => n.getBoundingClientRect().top - n.parentElement!.getBoundingClientRect().top)).toBeLessThan(1);
   // Screen readers get every step as a plain list.
-  await expect(page.locator("[data-hiw] ol li")).toHaveCount(5);
+  await expect(page.locator("[data-hiw] ol li")).toHaveCount(6);
 });
 
 test("nav turns clay on scroll, tucks away when idle, and is transparent only at the top", async ({ page }) => {
@@ -266,7 +267,7 @@ test("hero text contrast is at least 7:1 on the dither background", async ({ pag
 test("keyboard: Tab reaches the nav links, the CTA and the motion toggle, each with a focus ring", async ({ page }) => {
   await page.goto("/");
   await arrived(page);
-  const expected = ["Bridge", "How it works", "For older adults", "Safety", "Case study", "See how it works", "Pause motion"];
+  const expected = ["Bridge", "How it works", "For older adults", "Safety", "Case study", "Try the demo", "Try the demo", "See how it works", "Pause motion"];
   for (const name of expected) {
     await page.keyboard.press("Tab");
     const focused = page.locator(":focus");
@@ -295,6 +296,32 @@ for (const width of [1024, 1280, 1600]) {
   });
 }
 
+test("How it works: the phone shows the app's own screens, as pictures, with nothing cut off", async ({ page }) => {
+  await page.goto("/");
+  await arrived(page);
+  // Pictures of buttons only: nothing inside the decorative phone can take focus.
+  await expect(page.locator("[data-phone-box]").locator("a, button, input, [tabindex]")).toHaveCount(0);
+  await wheelTo(page, 13.6 / 21.3);
+  const check = page.locator('[data-ly="3"]');
+  await expect(check).toHaveCSS("visibility", "visible");
+  await expect(check).toContainText(verify.title);
+  await expect(page.locator("[data-plainer]")).toHaveCSS("opacity", "1");
+  await wheelTo(page, 15.6 / 21.3);
+  await expect(page.locator("[data-undo]")).toContainText(approve.undoTitle);
+  await expect(page.locator("[data-undo-count]")).toHaveText(/^[4-9]$/);
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 664 }]) {
+    await page.setViewportSize(size);
+    const over = await page.locator("[data-ly], [data-undo]").evaluateAll((els) =>
+      els.flatMap((el) => {
+        const end = el.getBoundingClientRect().bottom;
+        // The summary runs under its button on purpose, as in the app.
+        return [...el.children].filter((c) => !c.matches('[data-undo], [data-ly="2"] > *') && c.getBoundingClientRect().bottom > end - 8).map((c) => c.textContent);
+      }),
+    );
+    expect(over, `${size.width} wide`).toEqual([]);
+  }
+});
+
 // ---------- Card row (docs/SCOPE-landing-rest.md) ----------
 
 test("hand-off: the last window expands over the snow, the phone drops, the cards slide in and the content rises", async ({ page }) => {
@@ -303,11 +330,12 @@ test("hand-off: the last window expands over the snow, the phone drops, the card
   const first = page.locator('[data-card="readers"]');
   const panel = page.locator("#card-panel-readers");
   await wheelTo(page, HIW_END - 0.01);
-  // Before: the snow is whole, Bà's screen is on the phone, the deck hasn't landed and
-  // the content panel waits below the screen.
+  // Before: the snow is whole, Bà's screen is on the phone, the card train waits off the left
+  // edge and the content panel waits below the screen.
   expect(await page.locator("[data-snow]").evaluate((n) => (n as HTMLElement).style.clipPath)).toBe("");
-  await expect(page.locator('[data-ly="4"]')).toHaveCSS("visibility", "visible");
-  await expect(page.locator('[data-card-item="older-adults"]')).toHaveCSS("visibility", "hidden");
+  await expect(page.locator('[data-ly="5"]')).toHaveCSS("visibility", "visible");
+  const rights = await page.locator("[data-card-item]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  expect(Math.max(...rights)).toBeLessThanOrEqual(0);
   expect((await panel.boundingBox())!.y).toBeGreaterThan(890);
 
   await wheelTo(page, 1);
@@ -318,7 +346,7 @@ test("hand-off: the last window expands over the snow, the phone drops, the card
   await expect(first).toBeInViewport();
   expect((await first.boundingBox())!.y).toBeLessThan(160);
   await expect(first).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("heading", { name: "One visit, four readers" })).toBeInViewport();
+  await expect(panel.getByRole("heading", { name: "One visit, three readers" })).toBeInViewport();
 
   // Back up: the snow closes again.
   await wheelTo(page, HIW_END - 0.01);
@@ -436,15 +464,17 @@ async function footerInk(page: import("@playwright/test").Page) {
     const d = x.getImageData(0, 0, c.width, c.height).data;
     let clay = 0;
     let light = 0;
+    let ring = 0; // the deeper tint a ripple gives the dots it passes
     for (let i = 0; i < d.length; i += 4) {
       if (Math.abs(d[i] - 120) < 3 && Math.abs(d[i + 1] - 67) < 3) clay++;
       else if (Math.abs(d[i] - 234) < 3 && Math.abs(d[i + 1] - 211) < 3) light++;
+      else if (Math.abs(d[i] - 198) < 3 && Math.abs(d[i + 1] - 156) < 3) ring++;
     }
-    return { clay, light };
+    return { clay, light, ring };
   });
 }
 
-test("footer: the dithered lockup dots in on scroll, and a click sends a ripple through the field", async ({ page }) => {
+test("footer: the dithered lockup dots in on scroll, and only a moving cursor leaves a wake", async ({ page }) => {
   await page.goto("/");
   await arrived(page);
   // Wheel down to the end of the page (Lenis owns the scroll).
@@ -455,14 +485,16 @@ test("footer: the dithered lockup dots in on scroll, and a click sends a ripple 
   const before = await footerInk(page);
   expect(before.clay).toBeGreaterThan(500);
   expect(before.light).toBeGreaterThan(1000);
-  // A click lifts the field in a ring around it.
+  expect(before.ring).toBe(0); // scrolling under a still cursor makes no ripple
   const box = (await page.locator("[data-footer-dither]").boundingBox())!;
-  // On the mountains: ripples follow the field, so they show most where there is dither.
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.55);
-  await page.waitForTimeout(400);
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.75);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.75, { steps: 25 });
+  await page.waitForTimeout(150);
   const after = await footerInk(page);
-  expect(after.light).toBeGreaterThan(before.light + 100);
+  expect(after.ring).toBeGreaterThan(50);
   expect(after.clay).toBe(before.clay); // the mark itself never moves or changes
+  await page.waitForTimeout(2_000);
+  expect((await footerInk(page)).ring).toBe(0); // and the wake fades out
 
   // The footer's links: two columns; a section link picks its card on the way up.
   await expect(page.locator("[data-footer] nav")).toHaveCount(2);

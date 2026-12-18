@@ -21,7 +21,7 @@ export const process = {
       label: "Research",
       date: "Dec 2",
       title: "Start with what people can actually take in",
-      body: "Three synthetic visit notes, a line-by-line answer key for the first, and the research behind every limit on her card: older adults hold about 2 to 3 items at once, so each card holds at most 3 lines.",
+      body: "Three synthetic visit notes, a line-by-line answer key for the first, and the research behind every limit on the cards: older adults hold about 2 to 3 items at once, so each card holds at most 3 lines.",
       evidence: {
         kind: "compare",
         caption: "People who understood the dose instruction",
@@ -95,7 +95,7 @@ export const process = {
       label: "Mistake log",
       date: "Ongoing",
       title: "Every miss becomes a test",
-      body: "Each failure is written down with what went wrong, and becomes a new test case. One early miss: a medicine the note only listed was shown to her as current. Now unlisted medicines stay off her cards until the family confirms.",
+      body: "Each failure is written down with what went wrong, and becomes a new test case. One early miss: a medicine the note only listed was shown as current. Now unlisted medicines stay off the cards until the family confirms.",
       evidence: {
         kind: "stats",
         stats: [

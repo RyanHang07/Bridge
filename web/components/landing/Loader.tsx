@@ -102,12 +102,15 @@ export function Loader() {
   );
 
   return (
-    <div ref={root} data-loader="" aria-hidden="true" className="fixed inset-0 z-[100]">
+    <div ref={root} data-loader="" aria-hidden="true" className="fixed inset-0 z-[100] overflow-hidden">
       <div data-loader-bg="" className="absolute inset-0 bg-snow" />
-      <div className="absolute inset-0 grid place-items-center">
-        <div data-loader-mark="" style={{ width: DRAWN_W, height: DRAWN_W * MARK_RATIO, transform: `scale(${LOADING_W / DRAWN_W})` }}>
-          <MarkSvg className="h-full w-full" />
-        </div>
+      {/* Centred by margins, not grid: the mark's box is wider than a phone, and grid would push it right. */}
+      <div
+        data-loader-mark=""
+        className="absolute top-1/2 left-1/2"
+        style={{ width: DRAWN_W, height: DRAWN_W * MARK_RATIO, marginLeft: -DRAWN_W / 2, marginTop: (-DRAWN_W * MARK_RATIO) / 2, transform: `scale(${LOADING_W / DRAWN_W})` }}
+      >
+        <MarkSvg className="h-full w-full" />
       </div>
       <noscript>
         <style>{"[data-loader]{display:none!important}"}</style>

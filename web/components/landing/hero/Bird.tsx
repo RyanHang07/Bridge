@@ -1,8 +1,9 @@
 // One bird, drawn facing right with its feet at (0, 0). Flat Spectrum Blue tones, no outlines.
 // About 36 x 24 scene units. Layers, outside in, so scroll, arrival and idle never fight:
-//   [data-bird-scroll]  scroll beat 1 (flies away, comes back on scroll up)
+//   [data-bird-scroll]  fly-away and return (plays by time once the reader scrolls; scroll speed sets its pace)
 //   [data-bird-arrive]  arrival on load (flight path in)
-//   [data-bird-body]    idle (small settle, head turn)
+//   [data-bird-body]    idle (small settle, head turn, the hop)
+//   [data-bird-face]    which way it faces; flips mid-hop to turn around, about the feet
 //   [data-wing]         flap; rotates about the shoulder
 
 import { COLOR } from "@/lib/colors";
@@ -36,6 +37,7 @@ export function Bird({
       <g data-bird-scroll={name}>
         <g data-bird-arrive={name}>
           <g data-bird-body={name}>
+          <g data-bird-face={name}>
             {/* Far wing: only shows in flight, tucked behind the body at rest. */}
             <path
               data-wing-far={name}
@@ -43,10 +45,10 @@ export function Bird({
               fill={BIRD.wingFar}
               opacity="0"
             />
-            {/* Legs */}
-            <g data-legs={name} fill="none" stroke={BIRD.dark} strokeWidth="1.1" strokeLinecap="round">
-              <path d="M-1.5 -4.5 L-2.5 0 M2 -4.5 L2.5 0" />
-              <path d="M-4.5 0 L-0.5 0 M0.5 0 L4.5 0" strokeWidth="0.9" />
+            {/* Legs: two thin legs with a small backward knee, toes curled over the branch */}
+            <g data-legs={name} fill="none" stroke={BIRD.dark} strokeLinecap="round" strokeLinejoin="round">
+              <path d="M-2.2 -5.2 L-3.4 -2.6 L-1.6 0 M2.2 -5.2 L1.2 -2.6 L2.8 0" strokeWidth="1.5" />
+              <path d="M-4.6 0.2 L1.2 0.2 Q2.2 0.3 2.2 1.4 M-0.2 0.2 L5.8 0.2 Q6.8 0.3 6.8 1.4" strokeWidth="1.1" />
             </g>
             {/* Tail: three feathers */}
             <path d="M-11 -9.5 L-23 -15.5 L-21.5 -11.5 L-24.5 -9.5 L-21 -8.2 L-22.5 -5.2 L-10.5 -6.2 Z" fill={BIRD.wing} />
@@ -67,6 +69,7 @@ export function Bird({
               d="M2 -13.5 C-2 -16.5 -10 -16 -17 -10.5 C-13.5 -9 -10 -8.6 -7 -9 C-3.5 -9.4 -0.5 -10.6 2 -11.6 Z"
               fill={BIRD.wing}
             />
+          </g>
           </g>
         </g>
       </g>

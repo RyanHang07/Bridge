@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, Sora, Ubuntu_Sans_Mono } from "next/font/google";
+import { PageWipe } from "@/components/PageWipe";
 import "./globals.css";
 
 // Type system (design/type-pairings.md, locked Dec 11): three families, one job each.
@@ -26,7 +27,7 @@ const ubuntuMono = Ubuntu_Sans_Mono({
 export const metadata: Metadata = {
   title: "Bridge",
   description:
-    "Bridge turns a photo of the doctor's note into a plain summary for the family and her medicines in Bà's own language.",
+    "Bridge turns a photo of the doctor's note into a plain summary for the family, and medicine cards for your loved one in their own language.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -35,7 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${sora.variable} ${hanken.variable} ${ubuntuMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        {children}
+        <PageWipe />
+      </body>
     </html>
   );
 }

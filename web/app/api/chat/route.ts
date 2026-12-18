@@ -43,6 +43,10 @@ function fail(status: number, error: string) {
 }
 
 export async function POST(req: Request) {
+  // Local prototype only. On a public site this would let anyone spend the server's key, so a
+  // production build never reaches Claude, even if a key is set there by mistake.
+  if (process.env.NODE_ENV === 'production') return fail(404, 'Not found.');
+
   // Fail safely without a key: no call to Claude, nothing logged.
   if (!process.env.ANTHROPIC_API_KEY) {
     return fail(503, 'The demo is offline: add ANTHROPIC_API_KEY to web/.env.local.');

@@ -49,6 +49,111 @@ function OrgMark({ kind }: { kind: string }) {
   }
 }
 
+type Chart = (typeof c.research.items)[number]["chart"];
+const MAIN = "bg-clay";
+const SOFT = "bg-[#B98A82]";
+const OTHER = "bg-[#C9BEBA]";
+const TRACK = "bg-[#EADFDB]";
+const pctOf = (v: number, max: number) => `${(v / max) * 100}%`;
+
+/** A small chart per finding: one hue (clay) for what Bridge acts on, grey for the comparison.
+ *  Plain HTML bars, so the labels stay text; every mark has a hover title, and the card's own
+ *  three lines say the same numbers for screen readers (the chart is aria-hidden). */
+function ResearchChart({ chart }: { chart: Chart }) {
+  const label = "font-mono text-[12px] leading-none text-body";
+  if (chart.kind === "range") {
+    return (
+      <div aria-hidden="true">
+        <div className="flex justify-between">
+          <span className={label}>{chart.label}</span>
+          <span className={`${label} text-shadow-grey`}>
+            {chart.from} to {chart.to}
+            {chart.unit}
+          </span>
+        </div>
+        <div className={`relative mt-3 h-3 rounded-full ${TRACK}`}>
+          <div
+            title={`${chart.from} to ${chart.to}${chart.unit}`}
+            className={`absolute inset-y-0 rounded-full ${MAIN}`}
+            style={{ left: pctOf(chart.from, chart.max), width: pctOf(chart.to - chart.from, chart.max) }}
+          />
+        </div>
+        <div className="relative mt-2 h-3">
+          {chart.ticks.map((t) => (
+            <span key={t} className={`${label} absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full`} style={{ left: pctOf(t, chart.max) }}>
+              {t}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (chart.kind === "ranges" || chart.kind === "bars") {
+    return (
+      <div aria-hidden="true" className="space-y-3">
+        {chart.rows.map((r) => {
+          const from = "from" in r ? r.from : 0;
+          const to = "to" in r ? r.to : r.value;
+          const text = "from" in r ? `${r.from} to ${r.to}${chart.unit}` : `${r.value}${chart.unit}`;
+          return (
+            <div key={r.label}>
+              <div className="flex justify-between gap-3">
+                <span className={label}>{r.label}</span>
+                <span className={`${label} ${r.main ? "text-shadow-grey" : ""}`}>{text}</span>
+              </div>
+              <div className={`relative mt-2 h-3 rounded-full ${TRACK}`}>
+                <div
+                  title={`${r.label}: ${text}`}
+                  className={`absolute inset-y-0 rounded-full ${r.main ? MAIN : OTHER}`}
+                  style={{ left: pctOf(from, chart.max), width: pctOf(to - from, chart.max) }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+  if (chart.kind === "count") {
+    return (
+      <div aria-hidden="true">
+        <span className={label}>{chart.label}</span>
+        <div className="mt-3 flex gap-2">
+          {Array.from({ length: chart.n }, (_, i) => (
+            <span key={i} title={`Point ${i + 1} of ${chart.n}`} className={`grid h-8 w-8 place-items-center rounded-full ${MAIN} font-mono text-[12px] text-snow`}>
+              {i + 1}
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  // split: one bar of 100%, segments with a 2px gap, labelled underneath
+  return (
+    <div aria-hidden="true">
+      <div className="flex h-3 gap-[2px]">
+        {chart.parts.map((p, i) => (
+          <div
+            key={p.label}
+            title={`${p.label}: ${p.value}%`}
+            className={`h-full ${p.main ? ("light" in p ? SOFT : MAIN) : TRACK} ${i === 0 ? "rounded-l-full" : ""} ${i === chart.parts.length - 1 ? "rounded-r-full" : ""}`}
+            style={{ width: `${p.value}%` }}
+          />
+        ))}
+      </div>
+      <ul className="mt-3 space-y-1.5">
+        {chart.parts.map((p) => (
+          <li key={p.label} className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-full ${p.main ? ("light" in p ? SOFT : MAIN) : TRACK}`} />
+            <span className={label}>{p.label}</span>
+            <span className={`${label} ml-auto ${p.main ? "text-shadow-grey" : ""}`}>{p.value}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function Credibility() {
   const root = useRef<HTMLElement>(null);
 
@@ -71,7 +176,7 @@ export function Credibility() {
   const s = c.supporters;
   const r = c.research;
   return (
-    <section ref={root} data-credibility="" aria-labelledby="research-title" className="relative z-10 px-8 py-28 xl:px-14">
+    <section ref={root} data-credibility="" aria-labelledby="research-title" className="relative z-10 px-8 pt-20 pb-28 max-md:px-5 max-md:pt-14 max-md:pb-16 xl:px-14">
       <div className="mx-auto max-w-[1240px]">
         {/* Fictional supporters, labelled as such */}
         <div data-reveal="" data-supporters="">
@@ -94,25 +199,31 @@ export function Credibility() {
         </div>
 
         {/* Real research */}
-        <div data-reveal="" className="mt-28 max-w-[720px]">
+        <div data-reveal="" className="mt-28 max-w-[720px] max-md:mt-20">
           <p className="font-mono text-[14px] text-clay">{r.eyebrow}</p>
-          <h2 id="research-title" className="mt-3 font-display text-[48px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey">
+          <h2 id="research-title" className="mt-3 font-display text-[48px] max-md:text-[36px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey">
             {r.title}
           </h2>
         </div>
         <ul className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {r.items.map((it) => (
-            <li key={it.source} data-reveal="" data-research="" className="flex flex-col rounded-[24px] bg-tint p-7">
-              <p className="font-display text-[40px] leading-none tracking-[-0.04em] text-shadow-grey">{it.stat}</p>
-              <p className="mt-3 text-[16px] leading-[1.5] text-shadow-grey">{it.finding}</p>
-              <p className="mt-3 text-[15px] leading-[1.5] text-body">{it.applies}</p>
+            <li key={it.source} data-reveal="" data-research="" className="flex flex-col rounded-[24px] bg-tint p-7 max-md:p-6">
+              {/* Skim order: the rule, the number, its chart, one sentence, the source. */}
+              <h3 className="font-display text-[22px] leading-[1.2] tracking-[-0.02em] text-balance text-shadow-grey">{it.rule}</h3>
+              <p className="mt-5 text-[16px] leading-[1.45] text-body">
+                <span className="mr-1.5 font-display text-[32px] leading-none tracking-[-0.04em] text-clay">{it.stat}</span>
+                {it.finding}
+              </p>
+              <div className="mt-5 mb-2">
+                <ResearchChart chart={it.chart} />
+              </div>
               <a
                 href={it.href}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-auto inline-flex min-h-12 items-center gap-2 pt-4 font-mono text-[13px] text-clay underline decoration-clay/30 underline-offset-4 hover:decoration-clay focus-visible:shadow-[0_0_0_3px_#F6EEEA,0_0_0_6px_#4F4FFF] focus-visible:outline-none"
               >
-                {it.source}
+                [{it.ref}] {it.source}
                 <span className="sr-only">{c.research.newTab}</span>
                 <svg aria-hidden="true" width="11" height="11" viewBox="0 0 11 11">
                   <path d="M3 1.5h6.5V8M9.5 1.5L1.5 9.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
@@ -121,6 +232,13 @@ export function Credibility() {
             </li>
           ))}
         </ul>
+        <a
+          href={r.allRefs.href}
+          data-reveal=""
+          className="mt-8 inline-flex min-h-12 items-center gap-2 font-mono text-[14px] text-clay underline decoration-clay/30 underline-offset-4 hover:decoration-clay focus-visible:shadow-[0_0_0_3px_#FFFCFA,0_0_0_6px_#4F4FFF] focus-visible:outline-none"
+        >
+          {r.allRefs.label} →
+        </a>
       </div>
     </section>
   );

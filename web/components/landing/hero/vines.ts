@@ -164,8 +164,8 @@ export const VINES: Vine[] = [
 // two per side but never mirrored. Each sits on the inside of a concave curve, so Snow is behind it.
 // Arc points: left curve centre (260,150), right curve centre (644,150), radius 120.
 export const PERCH = {
-  mom: { x: 398, y: 139, scale: 1, tilt: -3 }, // left top
-  kevin: { x: 314, y: 255, scale: 0.88, tilt: -10 }, // low on the left curve (63 degrees)
+  mom: { x: 398, y: 138.2, scale: 1, tilt: -3 }, // left top
+  kevin: { x: 316.6, y: 258.4, scale: 0.88, tilt: -10 }, // low on the left curve; feet on the stem (was 5.6 units off)
   dad: { x: 543, y: 215, scale: 1.1, tilt: 8 }, // midway down the right curve (147 degrees)
   ba: { x: 630, y: 268, scale: 0.8, tilt: 4 }, // right corner, where the curve meets the arm
 };

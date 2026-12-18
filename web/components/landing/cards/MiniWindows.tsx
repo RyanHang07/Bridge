@@ -7,7 +7,7 @@ import { process as story } from "@/content/process";
 
 // The live UI fragments inside each opened card. Case 1 facts only.
 
-const frame = "flex h-full flex-col rounded-[20px] border border-line bg-snow p-4 shadow-[0_24px_50px_-30px_rgba(41,37,38,0.45)]";
+const frame = "flex h-full flex-col max-md:[&>.mt-auto]:mt-6 rounded-[20px] border border-line bg-snow p-4 shadow-[0_24px_50px_-30px_rgba(41,37,38,0.45)]";
 
 function Readers() {
   return (

@@ -3,11 +3,11 @@
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { OUT, SWAP, prefersReducedMotion } from "@/lib/motion";
 import { useRef, useState } from "react";
-import { hero, phone } from "@/content/hero";
-import { heroCta, homeScreen, motionToggle } from "@/content/landing";
+import { hero } from "@/content/hero";
+import { demoCta, heroCta, homeScreen, motionToggle } from "@/content/landing";
 import { Dither, dither } from "@/components/ui/Dither";
-import { HowText, PhoneLayers, WindowRail, addHowItWorks, hiwLength } from "@/components/landing/hero/HowItWorks";
-import { UploadPhoto, UploadRow } from "@/components/app-screens/Upload";
+import { HowText, PhoneLayers, WindowRail, addHowItWorks, hiwLength, phoneScale } from "@/components/landing/hero/HowItWorks";
+import { UploadScreen } from "@/components/app-screens/Upload";
 import { Bird } from "@/components/landing/hero/Bird";
 import { HANDOFF, VH_PER_SECOND } from "@/components/landing/hero/handoff";
 import { loaderStore } from "@/components/landing/loaderStore";
@@ -73,6 +73,8 @@ export function HeroScene() {
       const sceneBox = one("[data-scene-box]");
       const phoneWrap = one("[data-phone-wrap]");
       const phoneEl = one("[data-phone]");
+      const phoneBox = one("[data-phone-box]");
+      const k = () => phoneScale(phoneBox);
       const screen = one("[data-phone-screen]");
       const slot = one("[data-icon-slot]");
       const stage = one("[data-stage]");
@@ -99,7 +101,8 @@ export function HeroScene() {
       const slotInset = () => {
         const s = slot.getBoundingClientRect();
         const r = screen.getBoundingClientRect();
-        return `inset(${s.top - r.top}px ${r.right - s.right}px ${r.bottom - s.bottom}px ${s.left - r.left}px round 14px)`;
+        const px = (n: number) => `${n / k()}px`; // clip-path works in the phone's own px
+        return `inset(${px(s.top - r.top)} ${px(r.right - s.right)} ${px(r.bottom - s.bottom)} ${px(s.left - r.left)} round 14px)`;
       };
 
       // ---- First frame (before the loader lifts) ----
@@ -113,6 +116,7 @@ export function HeroScene() {
       gsap.set(flowers, { transformOrigin: "50% 50%" });
       q("[data-wing]").forEach((w) => gsap.set(w, { transformOrigin: "100% 45%" }));
       q("[data-wing-far]").forEach((w) => gsap.set(w, { transformOrigin: "100% 85%" }));
+      q("[data-bird-face]").forEach((f) => gsap.set(f, { transformOrigin: "24.5px 100%" }));
 
       // ---- Arrival: vines grow on, then the family flies in (plays once, by time) ----
       const arrival = gsap.timeline({ paused: true, defaults: { ease: OUT } });
@@ -189,9 +193,24 @@ export function HeroScene() {
         const list: gsap.core.Animation[] = [];
         BIRDS.forEach((b, i) => {
           const tl = gsap.timeline({ repeat: -1, repeatDelay: 3.5 + i * 0.9, delay: 1 + i * 1.3 });
+          const body = one(`[data-bird-body="${b.name}"]`);
+          const face = one(`[data-bird-face="${b.name}"]`);
+          const wing = one(`[data-wing="${b.name}"]`);
+          // A hop that turns the bird around: up with a quick flap, flip at the top, land with a small settle.
+          const hop = (to: 1 | -1) =>
+            gsap
+              .timeline()
+              .to(body, { y: -6, duration: 0.17, ease: "power2.out" })
+              .to(wing, { rotation: 38, duration: 0.12, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0)
+              .set(face, { scaleX: to }, 0.15)
+              .to(body, { y: 0, duration: 0.19, ease: "power2.in" }, 0.17)
+              .to(body, { y: 0.9, duration: 0.09, yoyo: true, repeat: 1, ease: "sine.out" });
           tl.to(one(`[data-head="${b.name}"]`), { rotation: i % 2 ? -9 : 8, transformOrigin: "25% 90%", duration: 0.35, ease: SWAP })
             .to(one(`[data-head="${b.name}"]`), { rotation: 0, duration: 0.45, ease: SWAP }, "+=1.4")
-            .to(one(`[data-wing="${b.name}"]`), { rotation: 10, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, "+=0.8");
+            .to(wing, { rotation: 10, duration: 0.18, yoyo: true, repeat: 1, ease: "sine.inOut" }, "+=0.8")
+            .add(hop(-1), `+=${1.2 + i * 0.7}`)
+            .to(wing, { rotation: 12, duration: 0.16, yoyo: true, repeat: 3, ease: "sine.inOut" }, `+=${2.2 + (i % 2) * 1.1}`)
+            .add(hop(1), "+=1.6");
           list.push(tl);
         });
         q("[data-flower]").forEach((fl, i) => {
@@ -203,6 +222,98 @@ export function HeroScene() {
         return list;
       };
 
+      let userPaused = false;
+      let inView = true;
+      const syncIdle = () => idle.current.forEach((a) => a.paused(userPaused || !inView || mode !== "perched"));
+
+      // ---- Flight: the family leaves and comes back by time, not by scrub ----
+      // Scrolling past the first beat starts the fly-away, which then plays on its own. Faster scrolling
+      // (or a jump from the nav) speeds it up, so the birds are always gone before the phone arrives.
+      // Back at the top, they fly home facing the way they travel, and land.
+      let mode: "perched" | "leaving" | "away" | "returning" = "perched";
+      let flight: gsap.core.Timeline | null = null;
+      const pace = (v: number) => gsap.utils.clamp(1, 5, 1 + Math.abs(v) / 1400);
+      const flapLoop = (wing: Element, far: Element, dur: number) => [
+        gsap.to(wing, { keyframes: { rotation: [0, 70, -26, 70, -26, 70, -26, 70, -26, 70, -26, 60, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
+        gsap.to(far, { keyframes: { rotation: [0, -40, 18, -40, 18, -40, 18, -40, 18, -30, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
+      ];
+      // Some birds are drawn mirrored (their perch group has a negative x scale), so a path written
+      // in their own space would point the wrong way. dir() is +1 or -1 per bird to undo that, so
+      // every bird flies out up and to the right of the screen, and faces where it travels.
+      const dir = (name: string) => {
+        const g = one(`[data-bird-scroll="${name}"]`)?.parentElement as unknown as SVGGraphicsElement | null;
+        const m = g?.transform?.baseVal?.consolidate()?.matrix;
+        return m && m.a < 0 ? -1 : 1;
+      };
+      const leave = (v: number) => {
+        if (reduced) return;
+        if (arrival.isActive()) arrival.progress(1);
+        flight?.kill();
+        mode = "leaving";
+        syncIdle();
+        flight = gsap.timeline({ onComplete: () => void (mode = "away") });
+        BIRDS.forEach((b, i) => {
+          const at = i * 0.12;
+          const wing = one(`[data-wing="${b.name}"]`);
+          const far = one(`[data-wing-far="${b.name}"]`);
+          flight!
+            .to(one(`[data-bird-body="${b.name}"]`), { y: 0, duration: 0.1 }, at)
+            .to(one(`[data-bird-face="${b.name}"]`), { scaleX: dir(b.name), duration: 0.01 }, at) // turn to face the way out
+            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 0, duration: 0.15 }, at + 0.08)
+            .to(far, { autoAlpha: 1, duration: 0.1 }, at)
+            .to(
+              one(`[data-bird-scroll="${b.name}"]`),
+              { x: dir(b.name) * (560 + i * 40), y: -380 - i * 30, rotation: -10 * dir(b.name), duration: 1.6, ease: "power1.in" },
+              at,
+            )
+            .add(flapLoop(wing, far, 1.6), at);
+        });
+        flight.timeScale(pace(v));
+      };
+      const comeBack = (v: number) => {
+        if (reduced) return;
+        flight?.kill();
+        mode = "returning";
+        flight = gsap.timeline({
+          onComplete: () => {
+            mode = "perched";
+            syncIdle();
+          },
+        });
+        BIRDS.forEach((b, i) => {
+          const at = (3 - i) * 0.15;
+          const wing = one(`[data-wing="${b.name}"]`);
+          const far = one(`[data-wing-far="${b.name}"]`);
+          const body = one(`[data-bird-body="${b.name}"]`);
+          flight!
+            .set(one(`[data-bird-face="${b.name}"]`), { scaleX: -dir(b.name) }, 0) // facing home
+            .set(far, { autoAlpha: 1 }, 0)
+            .to(one(`[data-bird-scroll="${b.name}"]`), { x: 0, y: 0, rotation: 0, duration: 1.5, ease: "power2.out" }, at)
+            .add(flapLoop(wing, far, 1.45), at)
+            .to(far, { autoAlpha: 0, duration: 0.2 }, at + 1.3)
+            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 1, duration: 0.2 }, at + 1.2)
+            .fromTo(body, { y: 0 }, { y: 1.2, duration: 0.15, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }, at + 1.45);
+        });
+        flight.timeScale(pace(v));
+      };
+      // Past this point (well before the phone arrives) the birds should be on their way out. While
+      // scrolling they always fly (never vanish): a fly-away still under way here speeds up to at
+      // least 3x, so it is over in about half a second.
+      const GONE_BY = 0.9;
+      function steer(t: number, v: number) {
+        if (t > 0.12 && (mode === "perched" || mode === "returning")) leave(v);
+        else if (t < 0.05 && (mode === "away" || mode === "leaving")) comeBack(v);
+        else if (flight && (mode === "leaving" || mode === "returning")) flight.timeScale(Math.max(flight.timeScale(), pace(v)));
+        if (t > GONE_BY && mode === "leaving") flight?.timeScale(Math.max(flight.timeScale(), 3));
+      }
+      // Some moves skip the in-between updates (a reload partway down, a jump from the nav), so the
+      // birds also sync to wherever the page is. With no scroll to watch, a page already past
+      // GONE_BY has them away at once (unseen), so none is left perched in the cleared scene.
+      const syncFlight = (t: number) => {
+        steer(t, 0);
+        if (t > GONE_BY && mode === "leaving") flight?.progress(1);
+      };
+
       // ---- Scroll beats 1 to 4, scrubbed (so scrolling up plays them backward) ----
       const tl = gsap.timeline({
         defaults: { ease: "none" },
@@ -212,25 +323,22 @@ export function HeroScene() {
           end: "bottom bottom",
           scrub: 0.7,
           invalidateOnRefresh: true,
+          onUpdate: (self) => steer(self.progress * TOTAL, self.getVelocity()),
+          onRefresh: (self) => syncFlight(self.progress * TOTAL),
         },
       });
 
       if (!reduced) {
         // 1. Clear: the family flies off, the vines fade down, the haze lifts, the copy lifts away.
-        BIRDS.forEach((b, i) => {
-          const s = one(`[data-bird-scroll="${b.name}"]`);
-          tl.to(s, { x: 430 + i * 30, y: -260 - i * 25, rotation: -10, duration: 2.1, ease: "power1.in" }, 0.1 + i * 0.12)
-            .to(one(`[data-wing="${b.name}"]`), { keyframes: { rotation: [0, 70, -26, 70, -26, 70, -26, 70, -26, 70] }, duration: 2.1 }, 0.1 + i * 0.12)
-            .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 0, duration: 0.2 }, 0.15 + i * 0.12);
-        });
+        // (The birds are not scrubbed: see "Flight" below.)
         tl.to(q("[data-vines-scroll]"), { autoAlpha: 0, y: 16, duration: 1.7, ease: "power1.in" }, 0.5)
           .fromTo(dither, { p: 0 }, { p: 1, duration: 2.7, ease: "power1.in", onUpdate: () => dither.render(), immediateRender: false }, 0.1)
           .to(q("[data-copy]"), { autoAlpha: 0, y: -70, duration: 1.6, ease: "power1.in" }, 0.2)
           .to(q("[data-motion-toggle]"), { autoAlpha: 0, duration: 0.8 }, 0.3);
 
         // 2. Descend: the phone rises into place and the mark lands in its app icon slot.
-        tl.fromTo(phoneEl, { y: () => window.innerHeight * 0.95 }, { y: 0, duration: 1.5, ease: "power3.out" }, 1.8)
-          .to(markWrap, { scale: () => (ICON * MARK_IN_ICON) / markRest().w, duration: 1.3, ease: "power2.inOut" }, 1.4)
+        tl.fromTo(phoneEl, { y: () => (window.innerHeight * 0.95) / k() }, { y: 0, duration: 1.5, ease: "power3.out" }, 1.8)
+          .to(markWrap, { scale: () => (ICON * k() * MARK_IN_ICON) / markRest().w, duration: 1.3, ease: "power2.inOut" }, 1.4)
           .to(
             markWrap,
             {
@@ -250,8 +358,8 @@ export function HeroScene() {
           .fromTo(q("[data-app-content]"), { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: OUT }, 4.3);
 
         // 4. Hand off: the first window rises behind the phone and How it works begins.
-        tl.fromTo(q("[data-window]"), { autoAlpha: 0, y: () => window.innerHeight * 0.35 }, { autoAlpha: 1, y: 0, duration: 1.4, ease: "power2.out" }, 4.8)
-          .fromTo(q("[data-hiw]"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 1.0, ease: OUT }, 5.4);
+        tl.fromTo(q("[data-window]"), { autoAlpha: 0, y: () => window.innerHeight * 0.35 }, { autoAlpha: 1, y: 0, duration: 1.4, ease: "power2.out" }, 4.4)
+          .fromTo(q("[data-hiw]"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 1.0, ease: OUT }, 3.6); // as the phone opens, so the left side is never blank for long
       } else {
         // Reduced motion: no travel, just crossfades between still frames.
         gsap.set(phoneEl, { y: 0 });
@@ -265,15 +373,18 @@ export function HeroScene() {
 
       // 5. How it works: the windows pass behind the still phone (its own file).
       const how = addHowItWorks(tl, q, HIW_AT, { stage, phoneWrap, phoneEl, reduced });
+      ScrollTrigger.addEventListener("refreshInit", how.layout);
       ScrollTrigger.addEventListener("refresh", how.refresh);
 
       // 6. Hand off to the cards (./handoff.ts): the clay window behind Bà's screen expands into a
       // hole that opens the whole snow page, and the phone drops away with her screen still on it.
       // The card row is pinned underneath, so its cards show through the hole as they flow in.
-      const lastWin = one('[data-win="4"]');
+      const lastWin = q("[data-win]").at(-1)!;
       const hole = { p: 0 };
       const drawHole = () => {
         const p = hole.p;
+        // Fully open: hide the snow, or its clipped outer edge leaves a hairline across the clay.
+        snow.style.visibility = p >= 1 ? "hidden" : "";
         if (p <= 0) {
           snow.style.clipPath = "";
           lastWin.style.visibility = "";
@@ -305,15 +416,12 @@ export function HeroScene() {
       if (!reduced) {
         const at = (k: readonly [number, number]) => HANDOFF_AT + k[0];
         tl.fromTo(hole, { p: 0 }, { p: 1, duration: HANDOFF.hole[1], ease: "power2.inOut", onUpdate: drawHole, immediateRender: false }, at(HANDOFF.hole))
-          .fromTo(phoneWrap, { y: 0 }, { y: () => window.innerHeight * 1.1, duration: HANDOFF.drop[1], ease: "power2.in", immediateRender: false }, at(HANDOFF.drop));
+          .fromTo(phoneWrap, { y: 0 }, { y: () => (window.innerHeight * 1.1) / k(), duration: HANDOFF.drop[1], ease: "power2.in", immediateRender: false }, at(HANDOFF.drop));
       }
       if (tl.duration() < TOTAL) tl.to({}, { duration: TOTAL - tl.duration() });
       ScrollTrigger.addEventListener("refresh", drawHole);
 
-      // Idle only runs while the scene is still there (top ~20% of the scroll).
-      let userPaused = false;
-      let inView = true;
-      const syncIdle = () => idle.current.forEach((a) => a.paused(userPaused || !inView));
+      // Idle only runs while the scene is still there (top ~20% of the scroll) and the birds are perched.
       ScrollTrigger.create({
         trigger: root.current,
         start: "top top",
@@ -336,7 +444,8 @@ export function HeroScene() {
       };
 
       const unsub = loaderStore.onDone((how) => {
-        if (how === "flew" && !reduced) {
+        if (tl.scrollTrigger) syncFlight(tl.scrollTrigger.progress * TOTAL);
+        if (how === "flew" && !reduced && mode === "perched") {
           arrival.eventCallback("onComplete", startIdle).play();
         } else {
           // Not at the hero (or reduced motion): land on the rest frame without the arrival.
@@ -357,6 +466,7 @@ export function HeroScene() {
       return () => {
         unsub();
         btn.removeEventListener("click", toggle);
+        ScrollTrigger.removeEventListener("refreshInit", how.layout);
         ScrollTrigger.removeEventListener("refresh", how.refresh);
         ScrollTrigger.removeEventListener("refresh", drawHole);
       };
@@ -367,9 +477,9 @@ export function HeroScene() {
   return (
     <section ref={root} id="top" aria-labelledby="hero-title" className="relative z-10" style={{ height: `${100 + TOTAL * VH_PER_SECOND}vh` }}>
       {/* Anchor for "See how it works": the point where beat 4 has finished and step 1 shows. */}
-      <span id="how-it-works" aria-hidden="true" className="absolute left-0" style={{ top: `calc((100% - 100svh) * ${(HIW_AT - 0.1) / TOTAL})` }} />
+      <span id="how-it-works" aria-hidden="true" className="absolute left-0" style={{ top: `calc((100% - 100vh) * ${(HIW_AT - 0.1) / TOTAL})` }} />
 
-      <div data-stage="" className="sticky top-0 isolate h-[100svh] min-h-[700px] overflow-hidden">
+      <div data-stage="" className="sticky top-0 isolate h-[100svh] min-h-[700px] overflow-hidden max-md:h-[100lvh] max-md:min-h-0">
         {/* The snow page. Everything but the phone, so the hand-off's hole can open it around the phone. */}
         <div data-snow="" className="absolute inset-0 bg-snow">
         <div data-haze="" className="absolute inset-0">
@@ -379,21 +489,29 @@ export function HeroScene() {
         {/* Hero copy */}
         {/* Copy and mark share one centre line: the copy is centred in the stage, and the scene box is
             shifted so the mark's own centre (not the box's) sits at 50%. */}
-        <div className="relative mx-auto flex h-full max-w-[1600px] items-center px-8 xl:px-14">
+        <div className="relative mx-auto flex h-full max-w-[1600px] items-center px-8 max-md:items-start max-md:px-6 max-md:pt-[96px] xl:px-14">
           <div data-copy="" className="relative z-30 max-w-[440px] xl:max-w-[480px] min-[1440px]:max-w-[540px]">
             <h1
               id="hero-title"
-              className="font-display text-[48px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[56px] min-[1440px]:text-[64px]"
+              className="font-display text-[48px] max-md:text-[clamp(32px,10.3vw,44px)] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[56px] min-[1440px]:text-[64px]"
             >
               {hero.headline}
             </h1>
-            <p className="mt-6 max-w-[520px] text-[18px] leading-[1.5] text-pretty text-body xl:text-[20px]">{hero.subline}</p>
+            <p className="mt-6 max-w-[520px] text-[18px] max-md:mt-5 max-md:text-[17px] md:max-lg:max-w-[310px] leading-[1.5] text-pretty text-body xl:text-[20px]">{hero.subline}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3 max-md:mt-7 max-md:gap-1.5">
+            <a
+              href={demoCta.href}
+              className="inline-flex min-h-14 items-center rounded-full bg-clay px-8 max-md:px-6 max-md:text-[17px] text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
+            >
+              {demoCta.label}
+            </a>
             <a
               href={heroCta.href}
-              className="mt-8 inline-flex min-h-14 items-center rounded-full bg-clay px-8 text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
+              className="inline-flex min-h-14 items-center rounded-full px-5 text-[18px] font-medium text-clay underline decoration-clay/30 underline-offset-[6px] transition-colors duration-150 hover:decoration-clay focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none max-md:px-3 max-md:text-[17px]"
             >
               {heroCta.label}
             </a>
+            </div>
           </div>
 
           {/* How it works: the left column of steps */}
@@ -407,8 +525,8 @@ export function HeroScene() {
         <div
           data-scene-box=""
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-[1vw] z-20 w-[54vw] max-w-[900px] select-none"
-          style={{ aspectRatio: `${SCENE.w} / ${SCENE.h}`, translate: `0 -${((MARK_BOX.y + MARK_BOX.h / 2) / SCENE.h) * 100}%` }}
+          className="pointer-events-none absolute top-1/2 right-[1vw] z-20 w-[54vw] max-w-[900px] select-none max-md:top-[calc(50svh+210px)] max-md:right-auto max-md:left-1/2 max-md:w-[min(118vw,62svh)] max-md:[--shift:-56.5%]"
+          style={{ aspectRatio: `${SCENE.w} / ${SCENE.h}`, translate: `var(--shift, 0px) -${((MARK_BOX.y + MARK_BOX.h / 2) / SCENE.h) * 100}%` }}
         >
           <svg viewBox={`0 0 ${SCENE.w} ${SCENE.h}`} className="absolute inset-0 h-full w-full" style={EDGE_MASK}>
           </svg>
@@ -471,7 +589,7 @@ export function HeroScene() {
           data-motion-toggle=""
           aria-pressed={motion === "paused"}
           hidden={motion === "off"}
-          className="absolute bottom-6 left-8 z-30 inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-[14px] text-smoky-rose transition-colors duration-150 hover:bg-tint focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none xl:left-14"
+          className="absolute bottom-6 left-8 z-30 max-md:top-[calc(100svh-60px)] max-md:bottom-auto max-md:left-3 inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-[14px] text-smoky-rose transition-colors duration-150 hover:bg-tint focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none xl:left-14"
         >
           <span aria-hidden="true" className="inline-flex gap-[3px]">
             {motion === "paused" ? (
@@ -483,12 +601,13 @@ export function HeroScene() {
               </>
             )}
           </span>
-          {motion === "paused" ? motionToggle.play : motionToggle.pause}
+          <span className="max-md:sr-only">{motion === "paused" ? motionToggle.play : motionToggle.pause}</span>
         </button>
         </div>
 
         {/* Mom's phone (beats 2 to 5) */}
-        <div data-phone-wrap="" aria-hidden="true" className="absolute top-1/2 right-[calc(27vw-145px)] z-10 -mt-[300px] h-[600px] w-[290px]">
+        <div data-phone-box="" aria-hidden="true" className="absolute top-1/2 right-[calc(27vw-145px)] z-10 -mt-[300px] h-[600px] w-[290px] origin-top max-md:top-[280px] max-md:right-auto max-md:left-1/2 max-md:mt-0 max-md:-ml-[145px] max-md:h-[500px]">
+          <div data-phone-wrap="" className="h-full w-full">
           <div data-phone="" className="h-full w-full rounded-[44px] bg-shadow-grey p-[10px] shadow-[0_30px_60px_-20px_rgba(41,37,38,0.35),inset_0_0_0_1px_rgba(255,255,255,0.09)]" style={{ transform: "translateY(110vh)" }}>
             <div data-phone-screen="" className="relative h-full w-full overflow-hidden rounded-[34px] bg-[linear-gradient(170deg,#F6EEEA_0%,#FFFCFA_60%)]">
               <div className="flex items-center justify-between px-6 pt-3 text-[12px] font-semibold text-shadow-grey">
@@ -497,25 +616,14 @@ export function HeroScene() {
               </div>
               <HomeScreen />
               {/* The app, opened from the icon */}
-              <div data-app="" className="absolute inset-0 bg-snow px-5 pt-12" style={{ visibility: "hidden" }}>
+              <div data-app="" className="absolute inset-0 bg-snow px-5 pt-11" style={{ visibility: "hidden" }}>
                 <div data-app-content="">
-                  <p className="text-[12.5px] text-smoky-rose">{phone.newVisit.eyebrow}</p>
-                  <h3 className="mt-0.5 text-[19px] leading-tight font-semibold text-shadow-grey">{phone.newVisit.title}</h3>
-                  <div className="relative mt-4 grid h-[150px] place-items-center rounded-2xl border-[1.5px] border-dashed border-clay/35 bg-tint/50">
-                    <div className="flex flex-col items-center gap-2 text-[13px] text-smoky-rose">
-                      <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true">
-                        <path d="M3 6h4l2-3h8l2 3h4v13H3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                        <circle cx="13" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                      </svg>
-                      {phone.newVisit.slot}
-                    </div>
-                    <UploadPhoto />
-                  </div>
-                  <UploadRow />
+                  <UploadScreen />
                 </div>
               </div>
               <PhoneLayers />
             </div>
+          </div>
           </div>
         </div>
       </div>
