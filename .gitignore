@@ -6,7 +6,6 @@
 !/.gitignore
 !/web/
 !/README.md
-!/CLAUDE.md
 
 # Inside web/, web/.gitignore handles node_modules, .next, build output.
 
