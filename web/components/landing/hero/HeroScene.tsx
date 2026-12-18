@@ -3,11 +3,11 @@
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { OUT, SWAP, prefersReducedMotion } from "@/lib/motion";
 import { useRef, useState } from "react";
-import { hero, phone } from "@/content/hero";
-import { heroCta, homeScreen, motionToggle } from "@/content/landing";
+import { hero } from "@/content/hero";
+import { demoCta, heroCta, homeScreen, motionToggle } from "@/content/landing";
 import { Dither, dither } from "@/components/ui/Dither";
 import { HowText, PhoneLayers, WindowRail, addHowItWorks, hiwLength, phoneScale } from "@/components/landing/hero/HowItWorks";
-import { UploadPhoto, UploadRow } from "@/components/app-screens/Upload";
+import { UploadScreen } from "@/components/app-screens/Upload";
 import { Bird } from "@/components/landing/hero/Bird";
 import { HANDOFF, VH_PER_SECOND } from "@/components/landing/hero/handoff";
 import { loaderStore } from "@/components/landing/loaderStore";
@@ -379,7 +379,7 @@ export function HeroScene() {
       // 6. Hand off to the cards (./handoff.ts): the clay window behind Bà's screen expands into a
       // hole that opens the whole snow page, and the phone drops away with her screen still on it.
       // The card row is pinned underneath, so its cards show through the hole as they flow in.
-      const lastWin = one('[data-win="4"]');
+      const lastWin = q("[data-win]").at(-1)!;
       const hole = { p: 0 };
       const drawHole = () => {
         const p = hole.p;
@@ -498,12 +498,20 @@ export function HeroScene() {
               {hero.headline}
             </h1>
             <p className="mt-6 max-w-[520px] text-[18px] max-md:mt-5 max-md:text-[17px] md:max-lg:max-w-[310px] leading-[1.5] text-pretty text-body xl:text-[20px]">{hero.subline}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3 max-md:mt-7 max-md:gap-1.5">
+            <a
+              href={demoCta.href}
+              className="inline-flex min-h-14 items-center rounded-full bg-clay px-8 max-md:px-6 max-md:text-[17px] text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
+            >
+              {demoCta.label}
+            </a>
             <a
               href={heroCta.href}
-              className="mt-8 max-md:mt-7 inline-flex min-h-14 items-center rounded-full bg-clay px-8 text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
+              className="inline-flex min-h-14 items-center rounded-full px-5 text-[18px] font-medium text-clay underline decoration-clay/30 underline-offset-[6px] transition-colors duration-150 hover:decoration-clay focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none max-md:px-3 max-md:text-[17px]"
             >
               {heroCta.label}
             </a>
+            </div>
           </div>
 
           {/* How it works: the left column of steps */}
@@ -608,21 +616,9 @@ export function HeroScene() {
               </div>
               <HomeScreen />
               {/* The app, opened from the icon */}
-              <div data-app="" className="absolute inset-0 bg-snow px-5 pt-12" style={{ visibility: "hidden" }}>
+              <div data-app="" className="absolute inset-0 bg-snow px-5 pt-11" style={{ visibility: "hidden" }}>
                 <div data-app-content="">
-                  <p className="text-[12.5px] text-smoky-rose">{phone.newVisit.eyebrow}</p>
-                  <h3 className="mt-0.5 text-[19px] leading-tight font-semibold text-shadow-grey">{phone.newVisit.title}</h3>
-                  <div className="relative mt-4 grid h-[150px] place-items-center rounded-2xl border-[1.5px] border-dashed border-clay/35 bg-tint/50">
-                    <div className="flex flex-col items-center gap-2 text-[13px] text-smoky-rose">
-                      <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true">
-                        <path d="M3 6h4l2-3h8l2 3h4v13H3z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-                        <circle cx="13" cy="12" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                      </svg>
-                      {phone.newVisit.slot}
-                    </div>
-                    <UploadPhoto />
-                  </div>
-                  <UploadRow />
+                  <UploadScreen />
                 </div>
               </div>
               <PhoneLayers />

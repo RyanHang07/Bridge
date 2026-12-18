@@ -2,6 +2,7 @@ import { gsap } from "@/lib/gsap";
 import { howItWorks as hiw } from "@/content/hero";
 import { WordCheckScreen } from "@/components/app-screens/WordCheck";
 import { FamilySummaryScreen } from "@/components/app-screens/FamilySummary";
+import { VerifyScreen } from "@/components/app-screens/Verify";
 import { ApproveScreen } from "@/components/app-screens/Approve";
 import { BaCardScreen } from "@/components/app-screens/BaCard";
 import { COLOR, LILAC_WASH } from "@/lib/colors";
@@ -42,7 +43,7 @@ export function layoutHowItWorks(q: Q, stage: HTMLElement): Geo {
     });
     return { top: WIN_TOP * H, h: WIN_H * H, gap: GAP * H };
   }
-  // The tallest step decides where the phone starts, so it stays still through all five.
+  // The tallest step decides where the phone starts, so it stays still through all the steps.
   const steps = q("[data-step]") as HTMLElement[];
   const textH = Math.max(...steps.map((s) => (s.lastElementChild as HTMLElement).offsetTop + (s.lastElementChild as HTMLElement).offsetHeight));
   text.style.height = `${textH}px`;
@@ -67,15 +68,17 @@ export const HIW = {
   hold0: 1.0, // the upload step plays before the first move
   move: 1.2, // one window to the next
   hold: 0.9, // each later step's own beat
-  end: 1.2, // a last hold on Bà's screen
+  end: 1.2, // a last hold on the loved one's screen
 };
-export const hiwLength = HIW.hold0 + 4 * HIW.move + 3 * HIW.hold + HIW.end;
+const LAST = hiw.steps.length - 1;
+export const hiwLength = HIW.hold0 + LAST * HIW.move + (LAST - 1) * HIW.hold + HIW.end;
 const moveAt = (i: number) => HIW.hold0 + i * (HIW.move + HIW.hold); // move i takes step i to i+1
 
 const WINDOWS = [
   { bg: "linear-gradient(160deg, #F7E9E2, #EBD3C8)", dark: false },
   { bg: "#F3E6DF", dark: false },
   { bg: LILAC_WASH("60% 70% at 80% 30%", "60% 70% at 30% 80%"), dark: false },
+  { bg: "linear-gradient(160deg, #F7E9E2, #EBD3C8)", dark: false },
   { bg: "linear-gradient(200deg, #F5EAE5, #DFC5BC)", dark: false },
   { bg: COLOR.clay, dark: true },
 ];
@@ -155,12 +158,13 @@ export function WindowRail() {
   );
 }
 
-/** Screens 2 to 5 on Mom's phone. Each is clipped to the window it belongs to. */
+/** Screens 2 to 6 on the phone. Each is clipped to the window it belongs to. */
 export function PhoneLayers() {
   return (
     <>
       <WordCheckScreen />
       <FamilySummaryScreen />
+      <VerifyScreen />
       <ApproveScreen />
       <BaCardScreen />
     </>
@@ -185,7 +189,7 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
   const steps = q("[data-step]");
   const FULL = "inset(0px 0px 0px 0px round 34px)";
 
-  // Places the rail at step f (0 to 4), splits the screen at the window edges, and masks the phone.
+  // Places the rail at step f (0 to the last), splits the screen at the window edges, and masks the phone.
   const view = { f: 0 };
   let geo = layoutHowItWorks(q, stage);
   const box = q("[data-phone-box]")[0] as HTMLElement;
@@ -237,7 +241,7 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
   // The text for step i swaps in as the gap crosses the phone, halfway through move i - 1.
   const swapAt = (i: number) => t0 + moveAt(i - 1) + HIW.move / 2;
   const holdStart = (i: number) => (i === 0 ? t0 : t0 + moveAt(i - 1) + HIW.move);
-  const holdLen = (i: number) => (i === 0 ? HIW.hold0 : i === 4 ? HIW.end : HIW.hold);
+  const holdLen = (i: number) => (i === 0 ? HIW.hold0 : i === LAST ? HIW.end : HIW.hold);
 
   gsap.set(q("[data-dot]"), { scaleX: 0 });
   gsap.set(q('[data-dot="0"]'), { scaleX: 1 });
@@ -247,10 +251,10 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
   if (!reduced) {
     steps.forEach((s, i) => i > 0 && gsap.set(s.querySelectorAll("[data-line]"), { yPercent: 110 }));
     q("[data-name]").forEach((n, i) => i > 0 && gsap.set(n, { yPercent: 110 }));
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < LAST; i++) {
       tl.fromTo(view, { f: i }, { f: i + 1, duration: HIW.move, ease: "power1.inOut", onUpdate: render, immediateRender: false }, t0 + moveAt(i));
     }
-    for (let i = 1; i < 5; i++) {
+    for (let i = 1; i <= LAST; i++) {
       const at = swapAt(i);
       tl.to(steps[i - 1].querySelectorAll("[data-line]"), { yPercent: -110, duration: 0.3, stagger: 0.04, ease: "power2.in" }, at - 0.32)
         .to(steps[i].querySelectorAll("[data-line]"), { yPercent: 0, duration: 0.45, stagger: 0.06, ease: "power2.out" }, at)
@@ -262,7 +266,7 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
     // Reduced motion: the windows cut between steps, and the text crossfades. No travel.
     steps.forEach((s, i) => i > 0 && gsap.set(s, { autoAlpha: 0 }));
     q("[data-name]").forEach((n, i) => i > 0 && gsap.set(n, { autoAlpha: 0 }));
-    for (let i = 1; i < 5; i++) {
+    for (let i = 1; i <= LAST; i++) {
       const at = swapAt(i);
       tl.fromTo(view, { f: i - 1 }, { f: i, duration: 0.01, onUpdate: render, immediateRender: false }, at)
         .to(steps[i - 1], { autoAlpha: 0, duration: 0.3 }, at)
@@ -292,11 +296,19 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
     tl.to(words, { opacity: 1, duration: 0.1, stagger: d / words.length }, s);
   }
   {
-    const [s, d] = beat(3, 0, 1);
-    tl.fromTo(q("[data-undo-seg]"), { scaleX: 1 }, { scaleX: 0, duration: d / 4, stagger: { each: d / 4, from: "end" } }, s);
+    // The plainer words go in for the tricky term.
+    const [s, d] = beat(3, 0.35, 0.3);
+    tl.fromTo(q("[data-plainer]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: d }, s);
   }
   {
-    const [s, d] = beat(4, -0.35, 0.95);
+    // Approve is tapped, and the undo starts counting down.
+    const [s, d] = beat(4, 0.2, 0.8);
+    tl.fromTo(q("[data-undo]"), { autoAlpha: 0 }, { autoAlpha: 1, duration: d * 0.2 }, s)
+      .fromTo(q("[data-undo-bar]"), { scaleX: 1 }, { scaleX: 0.4, duration: d * 0.8, ease: "none" }, s + d * 0.2)
+      .fromTo(q("[data-undo-count]"), { textContent: 10 }, { textContent: 4, snap: { textContent: 1 }, duration: d * 0.8, ease: "none" }, s + d * 0.2);
+  }
+  {
+    const [s, d] = beat(LAST, -0.35, 0.95);
     const words = q('[data-stream="vi"] [data-word]');
     tl.to(words, { opacity: 1, duration: 0.1, stagger: d / words.length }, s);
   }

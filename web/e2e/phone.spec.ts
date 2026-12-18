@@ -32,7 +32,7 @@ for (const size of SIZES) {
     test("How it works: every step's text ends above the phone, and the phone fits the screen", async ({ page }) => {
       await page.goto("/");
       await page.waitForTimeout(2_500);
-      for (const t of [7.2, 9.3, 11.4, 13.5, 15.8]) {
+      for (const t of [7.2, 9.3, 11.4, 13.5, 15.6, 17.9]) {
         await jump(page, t * 0.3 * size.height);
         const phone = await box(page, "[data-phone]");
         const text = await box(page, "[data-steps]");
@@ -80,7 +80,7 @@ test.describe("menu and tap sizes", () => {
     await expect(menu).toBeHidden();
     await button.tap();
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(menu.getByRole("link")).toHaveCount(4);
+    await expect(menu.getByRole("link")).toHaveCount(5);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(button).toBeFocused();
@@ -90,6 +90,69 @@ test.describe("menu and tap sizes", () => {
     await expect(page.locator('[data-card="safety"]')).toHaveAttribute("aria-selected", "true");
     await page.waitForTimeout(3_000);
     await expect(page.locator('[data-card="safety"]')).toBeInViewport();
+  });
+
+  const look = (page: Page) =>
+    page.evaluate(() => {
+      const q = (s: string) => document.querySelector<HTMLElement>(s)!;
+      const w = getComputedStyle(q("[data-menu-window]"));
+      const mid = (s: string) => {
+        const a = q(s).getBoundingClientRect();
+        return a.top + a.height / 2;
+      };
+      return {
+        shown: w.visibility === "visible" && w.opacity === "1",
+        color: w.backgroundColor,
+        scrim: getComputedStyle(q("[data-menu-scrim]")).opacity,
+        // The dark logo lies exactly on the other one: it changes color and never moves.
+        dark: getComputedStyle(q("[data-menu-logo]")).opacity,
+        logo: Math.abs(q("[data-menu-logo]").getBoundingClientRect().top - q("[data-logo=default]").getBoundingClientRect().top),
+        // How far "Close" sits from the bar's middle line.
+        close: Math.abs(mid("button [data-roll=in]") - 36),
+        behind: document.querySelector("main")!.hasAttribute("inert"),
+        y: window.scrollY,
+      };
+    });
+
+  for (const from of ["the top", "the pill"]) {
+    test(`the menu grows out of ${from}, holds the page still, and a tap outside folds it`, async ({ page }) => {
+      await page.goto("/");
+      await page.waitForTimeout(2_500);
+      if (from === "the pill") await jump(page, 1_500);
+      const before = await look(page);
+      expect(before.shown).toBe(false);
+      await page.locator("[data-menu-button]").tap();
+      await page.waitForTimeout(1_000);
+      const open = await look(page);
+      expect(open).toMatchObject({ shown: true, color: "rgb(255, 252, 250)", scrim: "1", behind: true, y: before.y });
+      expect(open.dark).toBe("1");
+      expect(open.logo).toBeLessThan(0.5);
+      expect(open.close).toBeLessThan(2);
+      await page.mouse.wheel(0, 600);
+      await page.keyboard.press("PageDown");
+      await page.waitForTimeout(400);
+      expect((await look(page)).y).toBe(before.y);
+      await page.touchscreen.tap(195, 600);
+      await page.waitForTimeout(900);
+      expect(await look(page)).toMatchObject({ shown: false, scrim: "0", behind: false, y: before.y });
+      await expect(page.locator("[data-nav-pill]")).toHaveCSS("opacity", "1");
+      // Two quick taps: it turns around mid-way and ends closed.
+      await page.locator("[data-menu-button]").tap();
+      await page.waitForTimeout(120);
+      await page.locator("[data-menu-button]").tap();
+      await page.waitForTimeout(1_000);
+      expect(await look(page)).toMatchObject({ shown: false, scrim: "0", behind: false });
+    });
+  }
+
+  test("reduced motion: the menu is simply there", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForTimeout(800);
+    await page.locator("[data-menu-button]").tap();
+    await page.waitForTimeout(80);
+    expect(await look(page)).toMatchObject({ shown: true, color: "rgb(255, 252, 250)", scrim: "1" });
+    await expect(page.locator("#phone-menu").getByRole("link", { name: "Try the demo" })).toBeInViewport();
   });
 
   test("footer links are at least 48 px tall", async ({ page }) => {
@@ -110,3 +173,18 @@ test.describe("menu and tap sizes", () => {
     }
   });
 });
+
+for (const width of [360, 409, 768, 1440]) {
+  test(`loader: the mark sits in the middle of a ${width} px screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    // Fonts never finish, so the loader stays up to be measured.
+    await page.addInitScript(() => Object.defineProperty(document.fonts, "ready", { value: new Promise(() => {}) }));
+    await page.goto("/");
+    const off = await page.evaluate(() => {
+      const m = document.querySelector("[data-loader-mark]")!.getBoundingClientRect();
+      return [m.left + m.width / 2 - document.documentElement.clientWidth / 2, m.top + m.height / 2 - window.innerHeight / 2];
+    });
+    expect(Math.abs(off[0])).toBeLessThan(1);
+    expect(Math.abs(off[1])).toBeLessThan(1);
+  });
+}

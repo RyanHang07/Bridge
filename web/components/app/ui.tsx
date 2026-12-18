@@ -1,7 +1,8 @@
 // Small shared pieces for the app screens (beats 1 to 3) and the designs board.
 // Tokens only (app/globals.css). 48px minimum targets; Bà's buttons are 64px.
 
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { emergency } from "@/content/app";
 import { citeText, sourceText } from "@/content/demo/case1";
 
 // Ledge press (motion research #39): buttons sit on a 2px ledge and sink onto it when pressed.
@@ -24,9 +25,17 @@ export function Button({
     quiet: "h-12 rounded-[14px] px-3 text-[15px] font-medium text-clay underline-offset-4 hover:underline",
   }[variant];
   return (
-    <button type="button" className={`inline-flex items-center justify-center gap-2 ${variant === "quiet" ? "transition-colors" : ""} ${v} ${ring} ${className}`} {...rest}>
+    <button type="button" className={`inline-flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none disabled:active:translate-y-0 ${variant === "quiet" ? "transition-colors" : ""} ${v} ${ring} ${className}`} {...rest}>
       {children}
     </button>
+  );
+}
+
+export function PlayIcon({ playing }: { playing: boolean }) {
+  return (
+    <svg width="16" height="18" viewBox="0 0 14 16" aria-hidden="true">
+      {playing ? <path d="M2 1.5h3.5v13H2zM8.5 1.5H12v13H8.5z" fill="currentColor" /> : <path d="M1 1.5l12 6.5-12 6.5z" fill="currentColor" />}
+    </svg>
   );
 }
 
@@ -46,7 +55,7 @@ export function SourceLine({ lines, onClick, active, className = "" }: { lines: 
  * Inline source after a sentence: "[11–12]". Small to read, but its hit area reaches 48px
  * (the whole sentence row is also clickable). Names the lines in full for screen readers.
  */
-export function Cite({ lines, onClick, active }: { lines: number[]; onClick: () => void; active?: boolean }) {
+export function Cite({ lines, onClick, active, tap }: { lines: number[]; onClick: () => void; active?: boolean; tap?: string }) {
   return (
     <button
       type="button"
@@ -55,7 +64,8 @@ export function Cite({ lines, onClick, active }: { lines: number[]; onClick: () 
         onClick();
       }}
       aria-pressed={active}
-      aria-label={`${sourceText(lines)}, show in the note`}
+      data-tap={tap}
+      aria-label={`[${citeText(lines)}] ${sourceText(lines)}, show in the note`}
       className={`relative ml-1 inline-flex items-center rounded-md px-1 align-baseline font-mono text-[12px] leading-none whitespace-nowrap transition-colors duration-150 before:absolute before:-inset-x-1 before:-inset-y-4 before:content-[''] ${
         active ? "bg-[#E6E6FF] text-spectrum" : "text-smoky-rose hover:text-spectrum"
       } focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--color-spectrum)]`}
@@ -75,9 +85,9 @@ export function DemoLabel({ text, className = "" }: { text: string; className?: 
 }
 
 /** Always on Bà's screen, in her language. */
-export function TranslationLabel({ text, lang }: { text: string; lang: string }) {
+export function TranslationLabel({ text, lang, small }: { text: string; lang: string; small?: boolean }) {
   return (
-    <p lang={lang} className="flex items-start gap-2 text-[14px] leading-snug text-smoky-rose">
+    <p lang={lang} className={`flex items-start leading-snug text-smoky-rose ${small ? "gap-1.5 text-[12.5px]" : "gap-2 text-[14px]"}`}>
       <svg width="16" height="16" viewBox="0 0 16 16" className="mt-0.5 shrink-0" aria-hidden="true">
         <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
         <path d="M8 7v4.2M8 4.8v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -144,14 +154,14 @@ export function Placeholder({ text, who, why }: { text: string; who: string; why
 }
 
 /** A flag for the family: "Check first" (safety) or "Ask the clinic". */
-export function FlagRow({ severity, label, issue, line }: { severity: "safety" | "other"; label: string; issue: string; line: number }) {
+export function FlagRow({ severity, label, issue, line }: { severity: "safety" | "other"; label: string; issue: string; line: number | null }) {
   return (
     <div className={`flex gap-3 rounded-2xl border px-4 py-3 ${severity === "safety" ? "border-[#F0D3B0] bg-[#FFF8EE]" : "border-line bg-white"}`}>
       <span className={`mt-1 size-2 shrink-0 rounded-full ${severity === "safety" ? "bg-[#C77700]" : "bg-smoky-rose"}`} aria-hidden="true" />
       <div className="min-w-0">
         <p className="text-[13px] font-semibold text-shadow-grey">{label}</p>
         <p className="mt-0.5 text-[14.5px] leading-snug text-body">{issue}</p>
-        <SourceLine lines={[line]} className="mt-1" />
+        {line ? <SourceLine lines={[line]} className="mt-1" /> : null}
       </div>
     </div>
   );
@@ -175,19 +185,37 @@ export function Step({ label, detail, state }: { label: string; detail?: string;
   );
 }
 
-/** The 911 card. Never gated, never animated, red only here. Icon plus label, always. */
-export function EmergencyCard({ title, text, lang }: { title: string; text: string; lang?: string }) {
+/**
+ * The 911 card. Never gated, never animated, red only here. Icon plus label, always.
+ * `small` is for the landing page's phone. `call` adds its one action. The demo never dials: the button says what it would do.
+ */
+export function EmergencyCard({ title, text, lang, call, big, small }: { title: string; text: string; lang?: string; call?: string; big?: boolean; small?: boolean }) {
+  const [tapped, setTapped] = useState(false);
   return (
-    <div lang={lang} role="note" className="flex gap-3 rounded-2xl bg-urgent px-4 py-3.5 text-white">
-      <svg width="22" height="22" viewBox="0 0 24 24" className="mt-0.5 shrink-0" aria-hidden="true">
+    <div lang={lang} role="note" className={`flex rounded-2xl bg-urgent text-white ${small ? "gap-2.5 px-3.5 py-2.5" : "gap-3 px-4 py-3.5"}`}>
+      <svg width={small ? 18 : 22} height={small ? 18 : 22} viewBox="0 0 24 24" className="mt-0.5 shrink-0" aria-hidden="true">
         <path
           d="M6.6 10.8a15.1 15.1 0 006.6 6.6l2.2-2.2a1 1 0 011-.25 11.4 11.4 0 003.6.57 1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.6a1 1 0 01-.25 1z"
           fill="currentColor"
         />
       </svg>
-      <div>
-        <p className="text-[16px] font-semibold">{title}</p>
-        <p className="mt-0.5 text-[15px] leading-snug">{text}</p>
+      <div className="min-w-0 flex-1">
+        <p className={`${big ? "text-[21px]" : small ? "text-[14px]" : "text-[16px]"} font-semibold`}>{title}</p>
+        <p className={`mt-0.5 leading-snug ${big ? "text-[19px]" : small ? "text-[13px]" : "text-[15px]"}`}>{text}</p>
+        {call ? (
+          <button
+            type="button"
+            onClick={() => setTapped(true)}
+            className={`mt-3 w-full rounded-[14px] bg-white font-semibold text-urgent focus-visible:shadow-[0_0_0_3px_var(--color-urgent),0_0_0_6px_#fff] focus-visible:outline-none ${big ? "h-16 text-[20px]" : "h-12 text-[16px]"}`}
+          >
+            {call}
+          </button>
+        ) : null}
+        {call ? (
+          <p lang="en" role="status" className={tapped ? "mt-2 text-[14px] leading-snug" : "sr-only"}>
+            {tapped ? emergency.demo : ""}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -199,24 +227,27 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  hideLabel,
 }: {
   label: string;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; lang?: string }[];
   value: T;
   onChange: (v: T) => void;
+  hideLabel?: boolean;
 }) {
   const name = useId();
   return (
-    <fieldset data-switch={label} className="flex items-center gap-2.5">
+    <fieldset data-switch={label} className="flex items-center gap-2.5 max-md:justify-between">
       <legend className="sr-only">{label}</legend>
-      <span aria-hidden="true" className="text-[13px] font-medium text-smoky-rose">
+      <span aria-hidden="true" className={hideLabel ? "hidden" : "text-[13px] font-medium text-smoky-rose"}>
         {label}
       </span>
       <div className="flex rounded-full border border-line bg-white p-1">
         {options.map((o) => (
           <label
             key={o.value}
-            className={`relative flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-full px-4 text-[14px] font-medium transition-colors has-[:focus-visible]:shadow-[0_0_0_2px_var(--color-spectrum)] ${
+            lang={o.lang}
+            className={`relative flex h-12 min-w-12 cursor-pointer items-center justify-center rounded-full px-4 text-[14px] font-medium transition-colors max-md:px-3 has-[:focus-visible]:shadow-[0_0_0_2px_var(--color-spectrum)] ${
               value === o.value ? "bg-shadow-grey text-white" : "text-shadow-grey hover:bg-tint"
             }`}
           >

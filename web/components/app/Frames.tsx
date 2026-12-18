@@ -2,12 +2,40 @@
 
 import type { ReactNode } from "react";
 
-export function PhoneFrame({ children, label }: { children: ReactNode; label?: string }) {
+const ring = "focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_3px_var(--color-spectrum)]";
+
+/** `fit` is the app's own frame: it fits the window's height, and on a real phone it drops the bezel and fills the screen. */
+export function PhoneFrame({ children, label, fit }: { children: ReactNode; label?: string; fit?: boolean }) {
+  if (fit) {
+    return (
+      <div data-frame="phone" className="relative w-full md:w-full md:max-w-[390px] md:self-center md:rounded-[48px] md:bg-shadow-grey md:p-[10px] md:shadow-[0_24px_60px_-28px_rgba(41,37,38,0.45)]">
+        <div className="relative h-[calc(100svh-var(--chrome))] overflow-hidden bg-snow md:h-[clamp(560px,calc(100svh-var(--chrome)),780px)] md:rounded-[38px]">
+          <div className="absolute top-2.5 left-1/2 z-10 hidden h-[26px] w-[96px] -translate-x-1/2 rounded-full bg-shadow-grey md:block" aria-hidden="true" />
+          {/* Scrolled text stays clear of the camera cutout. */}
+          <div className="absolute inset-x-0 top-0 z-[5] hidden h-11 bg-snow md:block" aria-hidden="true" />
+          <div data-screen="" role="region" aria-label={label} tabIndex={0} className={`h-full overflow-y-auto pt-4 md:rounded-[38px] md:pt-12 ${ring}`}>
+            {children}
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative w-[390px] shrink-0 rounded-[48px] bg-shadow-grey p-[10px] shadow-[0_24px_60px_-28px_rgba(41,37,38,0.45)]">
       <div className="relative h-[780px] overflow-hidden rounded-[38px] bg-snow" aria-label={label}>
         <div className="absolute top-2.5 left-1/2 z-10 h-[26px] w-[96px] -translate-x-1/2 rounded-full bg-shadow-grey" aria-hidden="true" />
         <div className="h-full overflow-y-auto pt-12">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The app's desktop layout: the same screens, wide. */
+export function DesktopLayout({ children, label }: { children: ReactNode; label?: string }) {
+  return (
+    <div data-frame="desktop" className="w-full overflow-hidden rounded-[22px] border border-line bg-snow shadow-[0_24px_60px_-34px_rgba(41,37,38,0.4)]">
+      <div data-screen="" role="region" aria-label={label} tabIndex={0} className={`h-[clamp(578px,calc(100svh-var(--chrome)+18px),798px)] overflow-y-auto rounded-[22px] ${ring}`}>
+        {children}
       </div>
     </div>
   );

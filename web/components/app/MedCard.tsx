@@ -27,6 +27,13 @@ export function Pill({ shape, color = "#FFFFFF", size = 72 }: { shape: "oval" | 
   );
 }
 
+/** "ba" is the loved one's own screen; "mini" is the small phone on the landing page. */
+const SIZES = {
+  family: { top: "gap-4 px-4 py-4", box: "size-[84px]", pill: 58, lead: "text-[16px]", sub: "text-[14.5px]", body: "px-4 py-3.5", take: "text-[15.5px] leading-[1.5]", bottle: "mt-2 text-[13px]", example: "text-[12px]" },
+  ba: { top: "gap-4 px-5 py-5", box: "size-[104px]", pill: 70, lead: "text-[19px]", sub: "text-[17px]", body: "px-5 py-4", take: "text-[19px] leading-[1.45]", bottle: "mt-2 text-[15px]", example: "text-[14px]" },
+  mini: { top: "gap-3 px-3.5 py-3", box: "size-[62px]", pill: 46, lead: "text-[15.5px]", sub: "text-[13.5px]", body: "px-3.5 py-2.5", take: "text-[16px] leading-[1.4]", bottle: "mt-1.5 text-[12.5px] max-md:hidden", example: "text-[12px]" },
+} as const;
+
 /**
  * The card. `named` holds the three names in reading order: for, looks, name.
  * `take` can be a placeholder node (text the note didn't give).
@@ -45,7 +52,7 @@ export function MedCard({
   size = "family",
   footer,
 }: {
-  named: { for: string; looks: string; name: string };
+  named: { for: ReactNode; looks: ReactNode; name: ReactNode };
   pill: { shape: "oval" | "round"; color: string };
   takeLabel: string;
   take: ReactNode;
@@ -55,31 +62,31 @@ export function MedCard({
   newBottle: string;
   illustration: string;
   lang?: string;
-  size?: "family" | "ba";
+  size?: keyof typeof SIZES;
   footer?: ReactNode;
 }) {
-  const ba = size === "ba";
+  const s = SIZES[size];
   return (
     <article lang={lang} className="overflow-hidden rounded-[22px] border border-line bg-white">
-      <div className={`flex items-center gap-4 bg-tint ${ba ? "px-5 py-5" : "px-4 py-4"}`}>
-        <div className={`flex shrink-0 flex-col items-center justify-center rounded-2xl bg-white ${ba ? "size-[104px]" : "size-[84px]"}`}>
-          <Pill shape={pill.shape} color={pill.color} size={ba ? 70 : 58} />
+      <div className={`flex items-center bg-tint ${s.top}`}>
+        <div className={`flex shrink-0 flex-col items-center justify-center rounded-2xl bg-white ${s.box}`}>
+          <Pill shape={pill.shape} color={pill.color} size={s.pill} />
         </div>
         <div className="min-w-0">
           {changeLabel ? (
             <span className={`mb-1.5 inline-block rounded-md px-2 py-0.5 text-[12px] font-medium ${changed ? "bg-spectrum text-white" : "bg-white text-smoky-rose"}`}>{changeLabel}</span>
           ) : null}
-          <p className={`${ba ? "text-[19px]" : "text-[16px]"} leading-snug font-semibold text-shadow-grey`}>{named.for}</p>
-          <p className={`${ba ? "text-[17px]" : "text-[14.5px]"} leading-snug text-body`}>{named.looks}</p>
-          <p className={`${ba ? "text-[17px]" : "text-[14.5px]"} leading-snug text-shadow-grey`}>{named.name}</p>
+          <p className={`${s.lead} leading-snug font-semibold text-shadow-grey`}>{named.for}</p>
+          <p className={`${s.sub} leading-snug text-body`}>{named.looks}</p>
+          <p className={`${s.sub} leading-snug text-shadow-grey`}>{named.name}</p>
         </div>
       </div>
-      <div className={ba ? "px-5 py-4" : "px-4 py-3.5"}>
-        <p className={`${ba ? "text-[19px] leading-[1.45]" : "text-[15.5px] leading-[1.5]"} text-shadow-grey`}>
+      <div className={s.body}>
+        <p className={`${s.take} text-shadow-grey`}>
           <b className="font-semibold">{takeLabel}:</b> {take}
         </p>
-        <p className={`mt-2 ${ba ? "text-[15px]" : "text-[13px]"} leading-snug text-body`}>{newBottle}</p>
-        <p className={`mt-0.5 ${ba ? "text-[14px]" : "text-[12px]"} leading-snug text-smoky-rose italic`}>{illustration}</p>
+        <p className={`${s.bottle} leading-snug text-body`}>{newBottle}</p>
+        <p className={`mt-0.5 ${s.example} leading-snug text-smoky-rose italic`}>{illustration}</p>
         {sources ? <SourceLine lines={sources} className="mt-2" /> : null}
         {footer}
       </div>

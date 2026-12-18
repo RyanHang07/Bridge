@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// The site only loads its own files, so everything else is blocked. Inline scripts stay allowed:
+// The site only loads its own files; everything else is blocked, apart from own-key mode's two providers. Inline scripts stay allowed:
 // Next.js needs them on static pages. Production only, since `next dev` needs eval and websockets.
 const csp = [
   "default-src 'self'",
@@ -8,6 +8,10 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
+  // blob: is the own-key voice, made in the browser and played from memory.
+  "media-src 'self' blob:",
+  // Own-key mode (/app/own) calls the two AI providers straight from the browser. Nothing else is reachable.
+  "connect-src 'self' https://api.anthropic.com https://generativelanguage.googleapis.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

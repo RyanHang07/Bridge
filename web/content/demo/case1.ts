@@ -6,9 +6,9 @@
 //   Vietnamese: Gemini 3.8 Flash (evals/results/run-4-v26-whole-vi.json).
 //   v2.7 only changed rule 2 (numbers on cards are digits). These case 1 outputs already use digits.
 //   Checkpoint 3 confirms them against the case 1 answer key (docs/bakeoff/answer-keys.md).
-// - DRAFT, design only until checkpoint 3: the back-translations, the pill looks and the
-//   plainer fallback. The back-translations get replaced by the other model's real output
-//   (Claude back-translates the Vietnamese, Gemini the Spanish). The Vietnamese and Spanish
+// - back-translations: the other model's real output (Claude Sonnet 5.5 read the Vietnamese,
+//   Gemini 3.8 Flash the Spanish), run 1 of 3, evals/scripts/demo_backtranslate_case1.py.
+// - DRAFT: the pill looks and the plainer fallback's wording. The Vietnamese and Spanish
 //   still need the native speaker check.
 //
 // Copied as typed: a changed dose, number or line is a hard fail.
@@ -167,26 +167,31 @@ export const pillLooks = {
 } as const;
 
 /**
- * DRAFT (design only): line-by-line back-translation of the metformin card, to show beat 3.
- * Checkpoint 3 replaces these with the other model's output. `confidence: "low"` marks a tricky term.
+ * Line-by-line back-translation of the metformin card (beat 3). `back` and `fallbackBack` are the other
+ * model's words, unedited. `confidence: "low"` and `note` are ours: the back-translation did not catch
+ * that the term also means hypoglycemia, so the flag was set by hand and the screen says so.
  */
-export const backTranslation: Record<Lang, { label: string; original: string; back: string; confidence: "high" | "low"; note?: string; fallback?: string }[]> = {
+export const backTranslation: Record<Lang, { label: string; original: string; back: string; confidence: "high" | "low"; note?: string; fallback?: string; fallbackBack?: string }[]> = {
   vi: [
     { label: "Uống", original: "1 viên (500 mg), sáng và tối cùng bữa ăn", back: "1 tablet (500 mg), morning and evening with meals", confidence: "high" },
     {
       label: "Để",
       original: "Hạ đường huyết",
-      back: "Lower blood sugar. Also the usual word for low blood sugar (hypoglycemia).",
+      back: "Lower blood sugar",
       confidence: "low",
-      note: "Can read as the opposite: a medicine for low blood sugar.",
+      note: "Can read as the opposite: it's also the usual word for low blood sugar. Flagged by hand for this demo. The second AI didn't catch it.",
       fallback: "Thuốc giúp giảm đường trong máu",
+      fallbackBack: "Medicine helps reduce sugar in blood",
     },
   ],
   es: [
     { label: "Tome", original: "500 mg, con el desayuno y con la cena", back: "500 mg, with breakfast and with dinner", confidence: "high" },
-    { label: "Para qué sirve", original: "Para el azúcar en la sangre", back: "For the sugar in the blood", confidence: "high" },
+    { label: "Para qué sirve", original: "Para el azúcar en la sangre", back: "For blood sugar", confidence: "high" },
   ],
 };
+
+/** The demo's "part of the page is missing" photo: these lines can't be read. */
+export const missingLines: readonly number[] = [17, 18, 19];
 
 /** MedlinePlus pages for the source chips (link checked at checkpoint 4). */
 export const medline = {

@@ -44,7 +44,7 @@ export function AudioPill({ src, play, pause, label, lang }: { src: string; play
     const a = audio.current!;
     if (a.paused) {
       document.querySelectorAll("audio").forEach((x) => x !== a && x.pause());
-      void a.play();
+      a.play().catch(() => {}); // a quick pause cancels the start
     } else a.pause();
   };
 

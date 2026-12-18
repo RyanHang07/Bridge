@@ -3,6 +3,20 @@
 
 import type { Lang } from "./demo/case1";
 
+/** The app shell: the bar above every screen. */
+export const shell = {
+  pageTitle: "Bridge demo",
+  description: "Walk through one made-up visit note with Bridge, from the photo to the medicine cards.",
+  heading: "Bridge demo",
+  back: "Back to site",
+  settingsOpen: "Language",
+  settingsClose: "Close",
+  regionLabel: { you: "Your side of Bridge", "loved-one": "Preview of your loved one's screen" },
+  view: { label: "Your device", options: [{ value: "desktop", label: "Desktop" }, { value: "phone", label: "Phone" }] },
+  side: { label: "Screen", options: [{ value: "you", label: "You" }, { value: "loved-one", label: "Your loved one" }] },
+  language: { label: "Their language", options: [{ value: "vi", label: "Tiếng Việt", lang: "vi" }, { value: "es", label: "Español", lang: "es" }] },
+} as const;
+
 export const demoLabel = "Demo: made-up visit note";
 
 /** Beat 1, Orient: the scope screen. */
@@ -29,6 +43,9 @@ export const upload = {
   demoNote: "Use the demo note",
   reading: "Reading the note",
   fileName: "visit-note.jpg",
+  demoSlot: "The demo note, 2 pages",
+  demoSlotHint: "Made up for this demo. Taking your own photo comes later.",
+  tryMissing: "Try a photo with a part missing",
 };
 
 /**
@@ -43,6 +60,9 @@ export const unreadable = {
   retake: "Retake the photo",
   continueAnyway: "Continue with what's readable",
   tips: "Tip: lay the page flat and fit all four corners in the frame.",
+  notRead: "Not read",
+  notReadRow: "Not read. That part of the page is missing from the photo.",
+  stillReadable: "The note also says",
 };
 
 /** Beat 2, Ask: progress, replayed from a recorded run (never a fake delay). */
@@ -50,13 +70,18 @@ export const progress = {
   eyebrow: "Working on it",
   title: "Reading the visit note",
   replay: "Replay of a recorded run",
-  // No skip (Dec 17): when a word needs checking, the run sends you straight to it.
+  // Dec 18: visitors tap through the recorded steps, or skip. Skip never skips the word check.
+  next: "Next step",
+  skip: "Skip the replay",
+  checkWord: "Check the word",
+  waits: "The run waits until you answer.",
+  finish: "See the result",
   needsYou: "1 word needs you",
   needsYouDetail: "Opening it now. The rest keeps going.",
   cancel: "Cancel",
   steps: [
     { label: "Reading the note", detail: "2 pages, 38 lines" },
-    { label: "Finding medical terms", detail: "14 terms" },
+    { label: "Finding medical terms", detail: "" },
     { label: "Checking sources", detail: "MedlinePlus" },
     { label: "Writing the translated cards", detail: "" },
   ],
@@ -79,6 +104,8 @@ export const wordCheck = {
   microcopy: "Bridge never guesses. You decide.",
   line: 17,
   confirm: "Confirm",
+  pickFirst: "Pick a word to continue",
+  recordedOnly: "This demo replays a recorded run where the word was \u201cdeltoid\u201d, as the note says. Pick deltoid to go on.",
 };
 
 /** Beat 2: the split view. */
@@ -95,6 +122,9 @@ export const split = {
   safety: "Check first",
   question: "Ask the clinic",
   tabs: ["Summary", "Cards", "Note"],
+  next: "Check the translation",
+  emergencyTitle: "Call 911 for:",
+  emergencyText: "chest pain, trouble breathing, or fainting.",
 };
 
 /** Beat 3, Verify. */
@@ -109,9 +139,39 @@ export const verify = {
   low: "Tricky term",
   useFallback: "Use the plainer words",
   keep: "Keep as is",
+  hear: "Hear the card",
+  hearStop: "Pause",
+  hearHint: "The same voice your loved one hears",
   sources: "Learn more on MedlinePlus",
+  next: "Go to approval",
+  pickFirst: "Pick the words for the tricky term first",
   approveLater: "Next: a caregiver approves before anything reaches your loved one",
 };
+
+/** The caregiver's approval, with a 10 second undo. A card with no time set stays held (SUCCESS.md). */
+export const approve = {
+  eyebrow: "A caregiver decides",
+  title: "Share with your loved one?",
+  body: "You're approving that it gets shared. The translation is by AI and not reviewed by a translator.",
+  ready: "Ready to share",
+  held: "Held back",
+  heldWhy: "The note doesn't say when to take it. It stays here until a caregiver sets a time.",
+  items: { metformin: "Metformin 500 mg", lowSugar: "Low blood sugar steps", emergency: "When to call 911", flu: "Flu shot today", amlodipine: "Amlodipine 5 mg" },
+  button: (n: number) => `Approve and share ${n} cards`,
+  undoTitle: "Sharing soon",
+  undoBody: (s: number) => `Goes out in ${s} seconds. You can still stop it.`,
+  undo: "Undo",
+  sharedTitle: "Shared with your loved one",
+  sharedBody: "Demo: this stays in your browser. Nothing was really sent.",
+  seeTheirs: "See their screen",
+  seconds: 10,
+};
+
+/** The 911 card's one action. In the demo it never dials. */
+export const emergency = {
+  call: { en: "Call 911", vi: "Gọi 911", es: "Llamar al 911" },
+  demo: "Demo: this would open your phone to call 911",
+} as const;
 
 /** The medication card. */
 export const medCard = {
@@ -141,6 +201,7 @@ export const ba: Record<
     illustration: string;
     changed: string;
     preview: string;
+    again: string;
   }
 > = {
   vi: {
@@ -157,6 +218,7 @@ export const ba: Record<
     illustration: "Hình chỉ là ví dụ. Xem chai thuốc của bà.",
     changed: "Đổi lần khám này",
     preview: "Preview: what your loved one sees after a caregiver approves",
+    again: "Xem lại từ đầu",
   },
   es: {
     greeting: "Doña Lan,",
@@ -172,6 +234,7 @@ export const ba: Record<
     illustration: "La imagen es un ejemplo. Revise su frasco.",
     changed: "Cambió en esta visita",
     preview: "Preview: what your loved one sees after a caregiver approves",
+    again: "Ver otra vez",
   },
 };
 
@@ -180,7 +243,7 @@ export const board = {
   title: "Bridge designs",
   sub: "Week 3 · beats 1 to 3, components and the talking logo. Case 1, synthetic.",
   draftNote:
-    "Draft text: the back-translations, pill looks and the plainer Vietnamese wording are design drafts until checkpoint 3. Vietnamese and Spanish need the native speaker check.",
+    "Draft text: the pill looks and the plainer Vietnamese wording are design drafts. Vietnamese and Spanish need the native speaker check.",
   view: { label: "View", options: [{ value: "phone", label: "Phone" }, { value: "desktop", label: "Desktop" }] },
   perspective: { label: "Perspective", options: [{ value: "family", label: "Family" }, { value: "ba", label: "Loved one" }] },
   language: { label: "Their language", options: [{ value: "vi", label: "Tiếng Việt" }, { value: "es", label: "Español" }] },
