@@ -27,6 +27,7 @@ import { footer } from "@/content/landing";
 
 const CELL = DITHER_CELL;
 const LOCKUP_W = 0.36; // the lockup's width as a share of the footer's width
+const LOCKUP_W_PHONE = 0.66; // on phones, where it sits alone above the links
 const LOCKUP_MAX = 520; // and at most this many CSS px
 const MAX_RIPPLES = 32;
 const RIPPLE_SPEED = 70; // CSS px per second: slow and calm
@@ -217,7 +218,7 @@ export function DitherFooter() {
       const wordW = word.w * ws;
       const gap = markH * 0.36;
       const total = markW + gap + wordW;
-      const k = Math.min(LOCKUP_MAX, w * LOCKUP_W) / CELL / total;
+      const k = Math.min(LOCKUP_MAX, w * (w < 768 ? LOCKUP_W_PHONE : LOCKUP_W)) / CELL / total;
       const left = center.x / CELL - (total * k) / 2;
       const top = center.y / CELL - (markH * k) / 2;
       o.drawImage(markImg, left, top, markW * k, markH * k);
@@ -353,17 +354,17 @@ export function DitherFooter() {
           shader puts it at 42% of the height, 28% across, at most 260px either side) and spread
           evenly over the space between its right edge and the page edge. On narrow screens they
           sit under it. */}
-      <div className="absolute inset-x-8 top-[44%] flex justify-evenly min-[900px]:inset-x-auto min-[900px]:top-[42%] min-[900px]:right-14 min-[900px]:left-[calc(28%+min(260px,18%))] min-[900px]:-translate-y-1/2">
+      <div className="absolute inset-x-8 top-[44%] flex justify-evenly max-md:inset-x-4 max-md:top-[38%] min-[900px]:inset-x-auto min-[900px]:top-[42%] min-[900px]:right-14 min-[900px]:left-[calc(28%+min(260px,18%))] min-[900px]:-translate-y-1/2">
           {footer.columns.map((col) => (
             <nav key={col.title} aria-label={col.title}>
               <p className="font-mono text-[13px] text-body">{col.title}</p>
-              <ul className="mt-4 space-y-3">
+              <ul className="mt-4 space-y-3 max-md:mt-1 max-md:space-y-0">
                 {col.links.map((l) => (
                   <li key={l.label}>
                     <a
                       href={l.href}
                       {...(l.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                      className="rounded-md text-[18px] font-semibold text-shadow-grey underline-offset-4 hover:text-clay hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
+                      className="rounded-md text-[18px] max-md:inline-flex max-md:min-h-12 max-md:items-center font-semibold text-shadow-grey underline-offset-4 hover:text-clay hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-clay"
                     >
                       {l.label}
                     </a>

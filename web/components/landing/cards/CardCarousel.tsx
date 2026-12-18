@@ -8,6 +8,8 @@ import { HANDOFF, handoffPx } from "@/components/landing/hero/handoff";
 import { CardDither } from "@/components/landing/cards/CardDither";
 import { MINI } from "@/components/landing/cards/MiniWindows";
 import { COLOR, LILAC_WASH } from "@/lib/colors";
+import { isPhone } from "@/lib/viewport";
+import { scroller } from "@/components/landing/loaderStore";
 
 // "A closer look", after How it works (Ryan's sketch, Dec 14). A row of small cards along the top
 // picks what shows in the content panel, which comes up from the bottom of the screen like an
@@ -23,9 +25,10 @@ import { COLOR, LILAC_WASH } from "@/lib/colors";
 // Leaving mirrors the phone hand-off (Ryan, Dec 14): after a short rest, the stage stays held
 // while the panel's content animates away, the snow panel expands to cover the whole page, and
 // the cards slide off to the right. The credibility section below then arrives on Snow.
+// Phones: the row swipes sideways, and the picked card's text and picture stack in the panel. They
+// are taller than the panel, so the page's own scroll moves them up through it before the exit (no
+// scroll area inside the page to get stuck in).
 // Reduced motion: no pull-up, no arrival and no fade; the row and the panel are simply there.
-
-const CARD_H = 148; // the cards share the row's width, as in the sketch
 
 /** Nav anchors that select a card. They all sit where the section comes to rest. */
 const ANCHORS: { id: string; card: CardId }[] = [
@@ -52,12 +55,17 @@ export function CardCarousel() {
   const [prev, setPrev] = useState<CardId | null>(null);
   const selRef = useRef<CardId>(cards[0].id);
   const firstRender = useRef(true);
+  const start = useRef(0); // the page scroll where the cards come to rest
 
   const pick = (id: CardId) => {
     if (id === selRef.current) return;
     setPrev(selRef.current);
     selRef.current = id;
     setSel(id);
+    // Phones: a new card starts at its top, so the page glides back to where the cards rest.
+    if (isPhone() && !prefersReducedMotion() && start.current && window.scrollY > start.current) {
+      scroller.lenis?.scrollTo(start.current, { duration: 0.6 });
+    }
   };
 
   // Arrival, scrubbed over the hand-off, plus the nav anchors.
@@ -72,16 +80,32 @@ export function CardCarousel() {
       let overlap = 0;
       let rest = 0; // scroll at rest on the cards, before the fade
       let exit = 0; // scroll over which the page fades back to Snow
+      let read = 0; // phones: the part of the rest that moves the content up through the panel
+      const tall = new Map<string, number>();
       const measure = () => {
         if (reduced || !heroStage) return;
         overlap = handoffPx();
         rest = window.innerHeight * 0.5;
+        read = 0;
+        if (isPhone()) {
+          // How far each card's content runs past the panel (a hidden panel has no size, so show
+          // it for the measurement).
+          tall.clear();
+          (q("[data-tabpanel]") as HTMLElement[]).forEach((p) => {
+            const was = p.hidden;
+            p.hidden = false;
+            tall.set(p.dataset.tabpanel!, Math.max(0, (p.querySelector("[data-panel-body]") as HTMLElement).offsetHeight - p.clientHeight));
+            p.hidden = was;
+          });
+          read = Math.max(...tall.values());
+          rest = read + window.innerHeight * 0.3;
+        }
         exit = window.innerHeight * 1.1;
         section.style.marginTop = `${-(heroStage.offsetHeight + overlap)}px`;
         section.style.height = `${stage.offsetHeight + overlap + rest + exit}px`;
         // Once the snow has covered the page, the stage is one blank Snow screen: let the next
         // section ride up over most of it, so credibility comes in right after the exit.
-        section.style.marginBottom = `${-Math.round(stage.offsetHeight * 0.7)}px`;
+        section.style.marginBottom = `${-Math.round(stage.offsetHeight * 0.88)}px`;
         q("[data-anchor]").forEach((el) => ((el as HTMLElement).style.top = `${overlap}px`));
       };
       measure();
@@ -118,6 +142,17 @@ export function CardCarousel() {
         // slide off to the right. (immediateRender off: these must not touch anything until the
         // reader gets here.)
         const top = () => section.getBoundingClientRect().top + window.scrollY;
+        // Phones: the page's scroll moves the picked card's content through the panel.
+        const follow = (self: ScrollTrigger) => {
+          start.current = self.start;
+          const bodies = q("[data-panel-body]") as HTMLElement[];
+          const y = self.scroll() - self.start;
+          bodies.forEach((b) => {
+            const max = tall.get((b.parentElement as HTMLElement).dataset.tabpanel!) ?? 0;
+            b.style.transform = read ? `translateY(${-gsap.utils.clamp(0, max, y)}px)` : "";
+          });
+        };
+        ScrollTrigger.create({ trigger: section, start: () => top() + overlap, end: () => top() + overlap + rest, onUpdate: follow, onRefresh: follow, onLeave: follow, onLeaveBack: follow });
         const exitTl = gsap.timeline({
           scrollTrigger: { trigger: section, start: () => top() + overlap + rest, end: () => top() + overlap + rest + exit, scrub: 0.7, invalidateOnRefresh: true },
           defaults: { immediateRender: false },
@@ -146,7 +181,12 @@ export function CardCarousel() {
           .fromTo(cover, { clipPath: panelClip }, { clipPath: "inset(0px 0px 0px 0px round 0px 0px 0px 0px)", duration: 0.45, ease: "power2.inOut" }, 0.42);
         // 3. The cards slide off to the right together, starting with the content (no stagger).
         items.forEach((el) => {
-          exitTl.fromTo(el, { x: 0 }, { x: () => window.innerWidth - el.offsetLeft + 40, duration: 0.6, ease: "power2.in" }, 0);
+          // Where the row swipes it may be scrolled, so there every card travels the row's full length.
+          const away = () => {
+            const end = last.offsetLeft + last.offsetWidth;
+            return end > window.innerWidth ? end + 40 : window.innerWidth - el.offsetLeft + 40;
+          };
+          exitTl.fromTo(el, { x: 0 }, { x: away, duration: 0.6, ease: "power2.in" }, 0);
         });
         if (exitTl.duration() < 1) exitTl.to({}, { duration: 1 - exitTl.duration() });
       }
@@ -164,6 +204,17 @@ export function CardCarousel() {
       };
     },
     { scope: root },
+  );
+
+  // Where the row swipes (phones and tablets), the picked card comes fully into view.
+  useGSAP(
+    () => {
+      const row = root.current!.querySelector<HTMLElement>("[data-cards-row]")!;
+      const item = row.querySelector<HTMLElement>(`[data-card-item="${sel}"]`)!;
+      if (row.scrollWidth <= row.clientWidth) return;
+      row.scrollTo({ left: item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    },
+    { dependencies: [sel], scope: root },
   );
 
   // Switching cards: the new page comes up from below the screen over the old one, like a card
@@ -233,18 +284,18 @@ export function CardCarousel() {
       {ANCHORS.map((a) => (
         <span key={a.id} id={a.id} data-anchor={a.id} aria-hidden="true" className="absolute left-0 top-0" />
       ))}
-      <div data-cards-stage="" className="top-0 flex h-[100svh] min-h-[700px] flex-col overflow-hidden pt-[104px] motion-safe:sticky motion-reduce:h-auto">
+      <div data-cards-stage="" className="top-0 flex h-[100svh] min-h-[700px] flex-col overflow-hidden pt-[104px] max-md:h-[100lvh] max-md:min-h-0 max-md:pt-[76px] motion-safe:sticky motion-reduce:h-auto motion-reduce:max-md:h-auto">
         <h2 id="cards-title" className="sr-only">
           {cardsSection.title}
         </h2>
 
         {/* The row: small cards, for picking */}
-        <div data-cards-row="" role="tablist" aria-labelledby="cards-title" onKeyDown={onKey} className="relative z-10 flex gap-3 px-8 motion-reduce:flex-wrap xl:px-14">
+        <div data-cards-row="" role="tablist" aria-labelledby="cards-title" onKeyDown={onKey} className="relative z-10 flex gap-3 px-8 max-lg:overflow-x-auto max-lg:overscroll-x-contain max-lg:py-2 max-lg:[scrollbar-width:none] max-md:gap-2.5 max-md:px-4 motion-reduce:lg:flex-wrap xl:px-14">
           {cards.map((c, i) => {
             const look = LOOK[c.id];
             const on = sel === c.id;
             return (
-              <div key={c.id} data-card-item={c.id} style={{ zIndex: cards.length - i }} className="relative min-w-[150px] flex-1 will-change-transform motion-reduce:flex-none">
+              <div key={c.id} data-card-item={c.id} style={{ zIndex: cards.length - i }} className="relative min-w-[150px] flex-1 will-change-transform max-md:min-w-[138px] motion-reduce:flex-none">
                 <button
                   type="button"
                   role="tab"
@@ -254,8 +305,8 @@ export function CardCarousel() {
                   aria-controls={`card-panel-${c.id}`}
                   tabIndex={on ? 0 : -1}
                   onClick={() => pick(c.id)}
-                  style={{ height: CARD_H, background: look.bg }}
-                  className={`relative flex w-full flex-col overflow-hidden rounded-[22px] p-4 text-left transition-[transform,box-shadow,opacity] duration-200 ${
+                  style={{ background: look.bg }}
+                  className={`relative flex h-[148px] w-full flex-col max-md:h-[108px] max-md:rounded-[18px] max-md:p-3.5 overflow-hidden rounded-[22px] p-4 text-left transition-[transform,box-shadow,opacity] duration-200 ${
                     on ? "-translate-y-1 shadow-[0_0_0_3px_var(--color-snow)]" : "opacity-85 hover:-translate-y-1 hover:opacity-100"
                   } ${look.dark ? "text-snow" : "text-shadow-grey"} ${ring}`}
                 >
@@ -265,7 +316,7 @@ export function CardCarousel() {
                   </svg>
                   {/* The veil covers the card's design; the number and title stay on top, readable. */}
                   <CardDither clear={on} />
-                  <span className="relative mt-auto font-display text-[18px] leading-[1.12] tracking-[-0.02em] text-balance">{c.title}</span>
+                  <span className="relative mt-auto font-display text-[18px] max-md:text-[16px] leading-[1.12] tracking-[-0.02em] text-balance">{c.title}</span>
                 </button>
               </div>
             );
@@ -273,7 +324,7 @@ export function CardCarousel() {
         </div>
 
         {/* The content: comes up from the bottom, like an arch */}
-        <div data-panel-wrap="" className="relative mx-4 mt-6 min-h-0 flex-1 will-change-transform motion-reduce:min-h-[600px] xl:mx-8">
+        <div data-panel-wrap="" className="relative mx-4 mt-6 min-h-0 flex-1 will-change-transform max-md:mx-2 max-md:mt-2 motion-reduce:min-h-[600px] motion-reduce:max-md:min-h-0 motion-reduce:max-md:flex-none xl:mx-8">
           {cards.map((c) => {
             const Mini = MINI[c.id];
             return (
@@ -286,17 +337,18 @@ export function CardCarousel() {
                 tabIndex={0}
                 hidden={sel !== c.id && prev !== c.id}
                 style={{ zIndex: sel === c.id ? 2 : 1 }}
-                className="absolute inset-0 grid origin-top grid-cols-[1fr_minmax(300px,400px)] gap-12 rounded-t-[44px] bg-snow shadow-[0_-18px_40px_-24px_rgba(41,37,38,0.45)] px-10 pt-10 focus-visible:outline-none xl:px-14"
+                className="absolute inset-0 grid origin-top motion-reduce:max-md:relative grid-cols-[1fr_minmax(300px,400px)] gap-12 rounded-t-[44px] bg-snow shadow-[0_-18px_40px_-24px_rgba(41,37,38,0.45)] px-10 pt-10 focus-visible:outline-none md:max-lg:grid-cols-[1fr_290px] md:max-lg:gap-8 md:max-lg:px-8 max-md:block max-md:overflow-clip max-md:rounded-t-[32px] max-md:px-0 max-md:pt-0 xl:px-14"
               >
-                <div className="min-h-0 overflow-y-auto pb-10">
-                  <h3 className="font-display text-[40px] leading-[1.08] tracking-[-0.03em] text-shadow-grey">
+                <div data-panel-body="" className="md:contents max-md:px-5 max-md:pt-7 max-md:pb-[calc(32px+100lvh-100svh)]">
+                <div className="min-h-0 md:overflow-y-auto md:pb-10">
+                  <h3 className="font-display text-[40px] max-md:text-[30px] leading-[1.08] tracking-[-0.03em] text-shadow-grey">
                     <span className="block overflow-hidden pb-1">
                       <span data-rise-line="" className="block">
                         {c.title}
                       </span>
                     </span>
                   </h3>
-                  <p data-rise="" className="mt-3 max-w-[560px] text-[19px] leading-[1.45] text-shadow-grey">
+                  <p data-rise="" className="mt-3 max-w-[560px] text-[19px] max-md:text-[18px] leading-[1.45] text-shadow-grey">
                     {c.hook}
                   </p>
                   {c.body.map((b) => (
@@ -315,10 +367,11 @@ export function CardCarousel() {
                     </ul>
                   )}
                 </div>
-                <div data-rise="" className="h-[440px] max-h-full min-h-0">
+                <div data-rise="" className="h-[440px] max-h-full min-h-0 max-md:mt-7 max-md:h-auto max-md:max-h-none">
                   <Mini />
                 </div>
-                <div data-page-dim="" aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-t-[44px] bg-clay opacity-0" />
+                </div>
+                <div data-page-dim="" aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-t-[44px] bg-clay opacity-0 max-md:rounded-t-[32px]" />
               </div>
             );
           })}

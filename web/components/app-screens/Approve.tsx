@@ -5,13 +5,13 @@ import { hiddenLayer, layer } from "./parts";
 // Markup only: How it works owns the motion and finds these by their data attributes.
 // Every string comes from content/hero.ts (Case 1 only).
 
-/** 4 · Approve: Kevin shares with a 10 second undo that drains */
+/** 4 · Approve: a caregiver shares with a 10 second undo that drains */
 export function ApproveScreen() {
   return (
-    <div data-ly="3" className={`${layer} bg-card-dark`} style={hiddenLayer}>
-      <p className="text-[12.5px] text-muted-on-dark">{hiw.approve.eyebrow}</p>
-      <h3 className="mt-0.5 text-[19px] leading-tight font-semibold text-snow">{hiw.approve.title}</h3>
-      <div className="mt-4 rounded-2xl bg-snow px-4 py-3.5 text-shadow-grey">
+    <div data-ly="3" className={`${layer} bg-snow`} style={hiddenLayer}>
+      <p className="text-[12.5px] text-smoky-rose">{hiw.approve.eyebrow}</p>
+      <h3 className="mt-0.5 text-[19px] leading-tight font-semibold text-shadow-grey">{hiw.approve.title}</h3>
+      <div className="mt-4 rounded-2xl border border-line bg-white px-4 py-3.5 text-shadow-grey">
         <p className="text-[17px] font-semibold">{hiw.approve.medicine}</p>
         <p lang="vi" className="mt-1 text-[14px] text-smoky-rose">
           {hiw.approve.take}

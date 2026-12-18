@@ -170,7 +170,8 @@ test("scrolling carries the mark onto the phone, and scrolling back restores the
   await expect(page.locator("[data-copy]")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-vines-scroll]")).toHaveCSS("opacity", "1");
   for (const name of BIRDS) {
-    expect(await offset(page, `[data-bird-scroll="${name}"]`), `${name} did not come back`).toBeLessThan(1);
+    // The birds fly home on their own timing, so give them a moment to land.
+    await expect.poll(() => offset(page, `[data-bird-scroll="${name}"]`), { message: `${name} did not come back`, timeout: 5_000 }).toBeLessThan(1);
   }
 });
 
@@ -303,11 +304,12 @@ test("hand-off: the last window expands over the snow, the phone drops, the card
   const first = page.locator('[data-card="readers"]');
   const panel = page.locator("#card-panel-readers");
   await wheelTo(page, HIW_END - 0.01);
-  // Before: the snow is whole, Bà's screen is on the phone, the deck hasn't landed and
-  // the content panel waits below the screen.
+  // Before: the snow is whole, Bà's screen is on the phone, the card train waits off the left
+  // edge and the content panel waits below the screen.
   expect(await page.locator("[data-snow]").evaluate((n) => (n as HTMLElement).style.clipPath)).toBe("");
   await expect(page.locator('[data-ly="4"]')).toHaveCSS("visibility", "visible");
-  await expect(page.locator('[data-card-item="older-adults"]')).toHaveCSS("visibility", "hidden");
+  const rights = await page.locator("[data-card-item]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  expect(Math.max(...rights)).toBeLessThanOrEqual(0);
   expect((await panel.boundingBox())!.y).toBeGreaterThan(890);
 
   await wheelTo(page, 1);
@@ -318,7 +320,7 @@ test("hand-off: the last window expands over the snow, the phone drops, the card
   await expect(first).toBeInViewport();
   expect((await first.boundingBox())!.y).toBeLessThan(160);
   await expect(first).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("heading", { name: "One visit, four readers" })).toBeInViewport();
+  await expect(panel.getByRole("heading", { name: "One visit, three readers" })).toBeInViewport();
 
   // Back up: the snow closes again.
   await wheelTo(page, HIW_END - 0.01);
@@ -436,15 +438,17 @@ async function footerInk(page: import("@playwright/test").Page) {
     const d = x.getImageData(0, 0, c.width, c.height).data;
     let clay = 0;
     let light = 0;
+    let ring = 0; // the deeper tint a ripple gives the dots it passes
     for (let i = 0; i < d.length; i += 4) {
       if (Math.abs(d[i] - 120) < 3 && Math.abs(d[i + 1] - 67) < 3) clay++;
       else if (Math.abs(d[i] - 234) < 3 && Math.abs(d[i + 1] - 211) < 3) light++;
+      else if (Math.abs(d[i] - 198) < 3 && Math.abs(d[i + 1] - 156) < 3) ring++;
     }
-    return { clay, light };
+    return { clay, light, ring };
   });
 }
 
-test("footer: the dithered lockup dots in on scroll, and a click sends a ripple through the field", async ({ page }) => {
+test("footer: the dithered lockup dots in on scroll, and only a moving cursor leaves a wake", async ({ page }) => {
   await page.goto("/");
   await arrived(page);
   // Wheel down to the end of the page (Lenis owns the scroll).
@@ -455,14 +459,16 @@ test("footer: the dithered lockup dots in on scroll, and a click sends a ripple 
   const before = await footerInk(page);
   expect(before.clay).toBeGreaterThan(500);
   expect(before.light).toBeGreaterThan(1000);
-  // A click lifts the field in a ring around it.
+  expect(before.ring).toBe(0); // scrolling under a still cursor makes no ripple
   const box = (await page.locator("[data-footer-dither]").boundingBox())!;
-  // On the mountains: ripples follow the field, so they show most where there is dither.
-  await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.55);
-  await page.waitForTimeout(400);
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.75);
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.75, { steps: 25 });
+  await page.waitForTimeout(150);
   const after = await footerInk(page);
-  expect(after.light).toBeGreaterThan(before.light + 100);
+  expect(after.ring).toBeGreaterThan(50);
   expect(after.clay).toBe(before.clay); // the mark itself never moves or changes
+  await page.waitForTimeout(2_000);
+  expect((await footerInk(page)).ring).toBe(0); // and the wake fades out
 
   // The footer's links: two columns; a section link picks its card on the way up.
   await expect(page.locator("[data-footer] nav")).toHaveCount(2);

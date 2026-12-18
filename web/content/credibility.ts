@@ -19,7 +19,7 @@ export const credibility = {
   },
   research: {
     eyebrow: "Built on research",
-    title: "Every limit on her card comes from a study",
+    title: "Every limit on their card comes from a study",
     newTab: "(opens in a new tab)", // screen reader hint on each source link
     allRefs: { label: "All references", href: "/references" },
     // Each card, built to skim: the rule Bridge follows (headline), the number with a small chart,
@@ -116,7 +116,7 @@ export const references = {
       n: 1,
       cite: "Kessels RPC. Patients' memory for medical information. Journal of the Royal Society of Medicine. 2003;96(5):219–222.",
       href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC539473",
-      used: "Why Bridge gives the elder a card to look at, with audio alongside the text, not audio alone.",
+      used: "Why Bridge gives your loved one a card to look at, with audio alongside the text, not audio alone.",
     },
     {
       n: 2,

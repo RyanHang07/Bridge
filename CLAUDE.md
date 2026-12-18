@@ -5,7 +5,7 @@ Portfolio project by Ryan Hang, built to learn AI product engineering and design
 ## People in the product
 - **Mom & Dad** (the parents) and **Kevin** (adult child): read English, want it efficient, organized, quick, in control. Their screens can be denser.
 - **Bà** (the elder): reads Vietnamese (or Spanish), not English. Her screen is short, familiar (Messenger-like), uses her name, never rushes. 64px buttons; 48px minimum elsewhere.
-- These names are personas for docs and the case study. **App copy uses generic roles (Dec 17):** "you" (whoever uses the app), "a caregiver" (the one who approves), "your loved one" (the elder). The elder's own screen still greets them by their name from the note.
+- These names are personas for docs and the case study. **App copy and the website use generic roles (app Dec 17, website Dec 18):** "you" (whoever uses the app), "a caregiver" (the one who approves), "your loved one" (the elder). The elder's own screen still greets them by their name from the note.
 
 ## Non-negotiables
 - Synthetic data only. Demo mode. Bring-your-own-key for Claude and Gemini (week 4).
@@ -48,6 +48,7 @@ read photo → (Mom confirms unclear words) → parse → simplify → translate
   - `components/app-screens/`: the mock app screens on Mom's phone (upload, word check, family summary, approve, Bà's card, note photo). Markup only; motion lives in How it works.
   - `components/ui/`: shared primitives (`Mark`, `Dither`, `AudioPill`).
   - `content/`: all copy and Case 1 demo content (`hero.ts`, `cards.ts`, `credibility.ts`, `process.ts`, `landing.ts`). Edit words here, not in components.
+  - Phone layout (under 768 px, Dec 18): Menu button in the nav; hero text above the scene; How it works text above a smaller phone (`layoutHowItWorks` measures it); the card row swipes and the page's own scroll reads through the panel. Helpers in `lib/viewport.ts`, tests in `e2e/phone.spec.ts`.
   - `lib/`: `gsap.ts` (GSAP and plugins, registered once; import from here), `motion.ts` (easing, durations, reduced motion), `colors.ts` (palette for JS; same values as `app/globals.css`), `emergency-keywords.ts` (911 keywords, tested, not wired yet).
   - Checks: `npm run lint`, `npm test` (unit), `npm run test:e2e` (builds, then Playwright on port 3100 in Edge).
 - `web/public/audio/`: the two picked demo clips (Vietnamese vi-vn-assistant-4, Spanish es-419-tutor-3, metformin evening dose, numbers spelled out).
@@ -104,7 +105,7 @@ The whole app gets built; **demo mode is the main way in**. Bring-your-own-key i
 Cut or reduced: the full Figma set (storyboard, component sheet and card fixes only); no more eval runs.
 
 Stated limits (not being fixed): photo reading (check 2) untested; no test with an elder; the Southern accent of the audio unverified; judge calibrated on 20 rows; the last full run (v2.6) has Spanish whole notes 2/3 (one "una gota"; Vietnamese passes everything), and the v2.7 digits fix was checked on the failing note and safety tests only; promptfoo silently drops temperature 0 for gemini-3.8-flash, so Gemini ran at its default temperature in every run; real audio of the same card varies by up to about 4 s between takes; **the escalation-rate eval (interpreter handoff when back-translation is weak) was never built**, though the handoff is a non-negotiable. Human interpreters reviewed the run 3 outputs (over 90% confidence, a bit choppy but understandable): `docs/review/interpreter-review.md`.
-Parked: logo-to-arrow chip swap button, image hover effects, mobile layout, Figma medication card fixes, icons.
+Parked: logo-to-arrow chip swap button, image hover effects, landscape phones on the landing page, Figma medication card fixes, icons.
 
 ## Reference docs
 All of Ryan's Claude Docs are exported to `docs/claude-docs/` (start with its README; newer decisions override older ones). Key ones:

@@ -8,7 +8,7 @@
 export const hero = {
   headline: "The visit's over. Now everyone understands it.",
   subline:
-    "Bridge turns a photo of the doctor's note into a plain summary for the family and her medicines in Bà's own language.",
+    "Bridge turns a photo of the doctor's note into a plain summary for the family, and medicine cards for your loved one in their own language.",
 } as const;
 
 export const nav = [
@@ -17,6 +17,9 @@ export const nav = [
   { label: "Safety", href: "#safety" },
   { label: "Case study", href: "#case-study" },
 ] as const;
+
+/** The nav's button on phones, where the links fold into a menu. */
+export const navMenu = { open: "Menu", close: "Close" } as const;
 
 /** Case 1, page 1, lines 1 to 19 as typed (the note photo in the upload step). */
 export const noteLines = [
@@ -77,16 +80,16 @@ export const summary = {
       tag: "New this visit",
     },
     {
-      text: "Why: her 3-month blood sugar average rose from 7.6 to 8.4.",
+      text: "Why: the 3-month blood sugar average rose from 7.6 to 8.4.",
       source: "From note, line 7",
     },
     {
-      text: "Flu shot given today in her left upper arm.",
+      text: "Flu shot given today in the left upper arm.",
       source: "From note, line 17",
     },
     {
       // Flagged, never resolved: the paper can't show lisinopril was stopped.
-      text: "To ask Mom: is Bà still taking lisinopril?",
+      text: "To check: is your loved one still taking lisinopril?",
       source: "From note, line 13",
       question: true,
     },
@@ -106,41 +109,41 @@ export const howItWorks = {
     {
       label: "01 · Upload",
       name: "How it works", // shown in the chapter title's place while this step is on
-      title: "Mom snaps the visit note.",
+      title: "Snap the visit note.",
       body: "One photo, right after the appointment. Bridge reads every line.",
     },
     {
       label: "02 · Confirm",
       name: "Confirm", // shown in the chapter title's place while this step is on
-      title: "One unclear word? Mom decides.",
-      body: "Bridge stops instead of guessing, and asks her.",
+      title: "One unclear word? You decide.",
+      body: "Bridge stops instead of guessing, and asks you.",
     },
     {
       label: "03 · Explain",
       name: "Explain", // shown in the chapter title's place while this step is on
       title: "Plain English, every line sourced.",
-      body: "A summary for Mom, Dad and Kevin, each claim tied to the note.",
+      body: "A summary for the family, each claim tied to the note.",
     },
     {
       label: "04 · Approve",
       name: "Approve", // shown in the chapter title's place while this step is on
-      title: "Kevin says yes, with 10 seconds to undo.",
-      body: "Nothing reaches Bà without his OK.",
+      title: "A caregiver says yes, with 10 seconds to undo.",
+      body: "Nothing reaches your loved one without that yes.",
     },
     {
-      label: "05 · Bà listens",
-      name: "Bà listens", // shown in the chapter title's place while this step is on
-      title: "In her language, at her pace.",
-      body: "One medicine per card, read aloud in Vietnamese or Spanish.",
+      label: "05 · Listen",
+      name: "Listen", // shown in the chapter title's place while this step is on
+      title: "In their language, at their pace.",
+      body: "Your loved one gets one medicine per card, read aloud in Vietnamese or Spanish.",
     },
   ],
   explain: {
     eyebrow: "For the family",
-    button: "Send to Kevin to review",
+    button: "Send to a caregiver to review",
   },
   approve: {
-    eyebrow: "Kevin · reviewing for Bà",
-    title: "Send to Bà?",
+    eyebrow: "Caregiver review",
+    title: "Send to your loved one?",
     medicine: "Metformin 500 mg",
     take: "Uống 500 mg với bữa cơm chiều",
     source: "From note, lines 11 to 12",

@@ -20,23 +20,22 @@ export const cards: {
 }[] = [
   {
     id: "readers",
-    title: "One visit, four readers",
-    hook: "One note, and four people who each need something different from it.",
+    title: "One visit, three readers",
+    hook: "One note, and three people who each need something different from it.",
     body: ["Bridge reads the note once and writes for each person in the family."],
     points: [
-      "Mom: quick and organized. She confirms any word Bridge couldn't read.",
-      "Dad: the plain summary, in English.",
-      "Kevin: decides what gets shared with Bà, with 10 seconds to undo.",
-      "Bà: her own short cards, in Vietnamese, read aloud.",
+      "You: the plain summary, in English. You confirm any word Bridge couldn't read.",
+      "A caregiver: decides what gets shared, with 10 seconds to undo.",
+      "Your loved one: short cards in their own language, read aloud.",
     ],
   },
   {
     id: "older-adults",
     title: "For older adults",
-    hook: "Short, in her own language, and read aloud.",
-    body: ["Her screen is built to be familiar and never to rush her."],
+    hook: "Short, in their own language, and read aloud.",
+    body: ["Your loved one's screen is built to feel familiar and never rush them."],
     points: [
-      "Her name and her language at the top.",
+      "Their name and their language at the top.",
       "One medicine per card, three short lines at most.",
       "Named times like “with dinner”, never “BID”.",
       "Big buttons, and audio under 20 seconds.",
@@ -58,9 +57,9 @@ export const cards: {
     hook: "It never guesses, and it always shows where a line came from.",
     body: ["Bridge explains the note. It never diagnoses or adds advice the doctor didn't give."],
     points: [
-      "Never guess: an unclear word goes to Mom, and a missing part of the page stops the run.",
+      "Never guess: you confirm any unclear word. A missing part of the page is flagged, so you can retake the photo or continue.",
       "Every claim is sourced, down to the note's line numbers.",
-      "Kevin approves before anything is shared, with 10 seconds to undo.",
+      "A caregiver approves before anything is shared, with 10 seconds to undo.",
       "The 911 warning is never held behind any step.",
     ],
   },

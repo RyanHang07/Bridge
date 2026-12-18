@@ -12,6 +12,8 @@
 //
 // Times are seconds on the hero timeline from the start of the hand-off.
 
+import { viewportPx } from "@/lib/viewport";
+
 export const VH_PER_SECOND = 30; // scroll per timeline second, in vh
 
 export const HANDOFF = {
@@ -24,4 +26,4 @@ export const HANDOFF = {
 } as const;
 
 /** The hand-off's scroll length in px (the card row sits under the hero for this long). */
-export const handoffPx = () => (HANDOFF.length * VH_PER_SECOND * window.innerHeight) / 100;
+export const handoffPx = () => (HANDOFF.length * VH_PER_SECOND * viewportPx("lvh")) / 100;

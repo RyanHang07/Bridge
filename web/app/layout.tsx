@@ -26,7 +26,7 @@ const ubuntuMono = Ubuntu_Sans_Mono({
 export const metadata: Metadata = {
   title: "Bridge",
   description:
-    "Bridge turns a photo of the doctor's note into a plain summary for the family and her medicines in Bà's own language.",
+    "Bridge turns a photo of the doctor's note into a plain summary for the family, and medicine cards for your loved one in their own language.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

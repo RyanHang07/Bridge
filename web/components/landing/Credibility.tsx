@@ -176,7 +176,7 @@ export function Credibility() {
   const s = c.supporters;
   const r = c.research;
   return (
-    <section ref={root} data-credibility="" aria-labelledby="research-title" className="relative z-10 px-8 py-28 xl:px-14">
+    <section ref={root} data-credibility="" aria-labelledby="research-title" className="relative z-10 px-8 pt-20 pb-28 max-md:px-5 max-md:pt-14 max-md:pb-16 xl:px-14">
       <div className="mx-auto max-w-[1240px]">
         {/* Fictional supporters, labelled as such */}
         <div data-reveal="" data-supporters="">
@@ -199,15 +199,15 @@ export function Credibility() {
         </div>
 
         {/* Real research */}
-        <div data-reveal="" className="mt-28 max-w-[720px]">
+        <div data-reveal="" className="mt-28 max-w-[720px] max-md:mt-20">
           <p className="font-mono text-[14px] text-clay">{r.eyebrow}</p>
-          <h2 id="research-title" className="mt-3 font-display text-[48px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey">
+          <h2 id="research-title" className="mt-3 font-display text-[48px] max-md:text-[36px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey">
             {r.title}
           </h2>
         </div>
         <ul className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {r.items.map((it) => (
-            <li key={it.source} data-reveal="" data-research="" className="flex flex-col rounded-[24px] bg-tint p-7">
+            <li key={it.source} data-reveal="" data-research="" className="flex flex-col rounded-[24px] bg-tint p-7 max-md:p-6">
               {/* Skim order: the rule, the number, its chart, one sentence, the source. */}
               <h3 className="font-display text-[22px] leading-[1.2] tracking-[-0.02em] text-balance text-shadow-grey">{it.rule}</h3>
               <p className="mt-5 text-[16px] leading-[1.45] text-body">

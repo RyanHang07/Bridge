@@ -5,6 +5,7 @@ import { FamilySummaryScreen } from "@/components/app-screens/FamilySummary";
 import { ApproveScreen } from "@/components/app-screens/Approve";
 import { BaCardScreen } from "@/components/app-screens/BaCard";
 import { COLOR, LILAC_WASH } from "@/lib/colors";
+import { isPhone, viewportPx } from "@/lib/viewport";
 
 // How it works, "moving window" v3 (design/motion-picks.md): Mom's phone stays still while tall
 // windows scroll up behind it. The phone only shows through a window (it is masked out in the
@@ -14,8 +15,52 @@ import { COLOR, LILAC_WASH } from "@/lib/colors";
 // Window geometry, as shares of the stage height. Window 0 is the hero's beat 4 window.
 const WIN_TOP = 0.11;
 const WIN_H = 0.82;
-const GAP = 0.06;
+const GAP = 0.12; // at least WIN_TOP, so at rest no neighbouring window shows above the nav or at the bottom
 const STEP = WIN_H + GAP;
+
+// On phones the step text sits on top and a smaller, shorter phone stands below it, so the window
+// is measured instead: it wraps the phone, and fades out at its top edge, so no window ever passes
+// behind the text.
+const PHONE = { w: 290, h: 500, textTop: 92, pad: 16, edge: 12, minScale: 0.6 };
+type Geo = { top: number; h: number; gap: number };
+
+/**
+ * Lays out How it works for this screen size, and returns the window geometry in px.
+ * Runs before anything is measured, and again on every refresh.
+ */
+export function layoutHowItWorks(q: Q, stage: HTMLElement): Geo {
+  const box = q("[data-phone-box]")[0] as HTMLElement;
+  const windows = q("[data-window]")[0] as HTMLElement;
+  const text = q("[data-steps]")[0] as HTMLElement;
+  const wins = q("[data-win]") as HTMLElement[];
+  const H = stage.clientHeight;
+  if (!isPhone()) {
+    box.style.cssText = text.style.height = windows.style.maskImage = windows.style.webkitMaskImage = "";
+    wins.forEach((w, i) => {
+      w.style.top = `${(WIN_TOP + i * STEP) * 100}%`;
+      w.style.height = `${WIN_H * 100}%`;
+    });
+    return { top: WIN_TOP * H, h: WIN_H * H, gap: GAP * H };
+  }
+  // The tallest step decides where the phone starts, so it stays still through all five.
+  const steps = q("[data-step]") as HTMLElement[];
+  const textH = Math.max(...steps.map((s) => (s.lastElementChild as HTMLElement).offsetTop + (s.lastElementChild as HTMLElement).offsetHeight));
+  text.style.height = `${textH}px`;
+  const top = PHONE.textTop + text.offsetTop + textH + 20;
+  const room = viewportPx("svh") - top - 2 * PHONE.pad - PHONE.edge;
+  const k = Math.max(PHONE.minScale, Math.min(1, room / PHONE.h, (stage.clientWidth - 80) / PHONE.w));
+  box.style.top = `${top + PHONE.pad}px`;
+  box.style.scale = `${k}`;
+  const h = PHONE.h * k + 2 * PHONE.pad;
+  // The next window waits below the screen; the last one is fully faded above this one.
+  const gap = Math.max(40, H - top - h + 2);
+  windows.style.maskImage = windows.style.webkitMaskImage = `linear-gradient(to bottom, transparent ${top - 24}px, #000 ${top}px)`;
+  wins.forEach((w, i) => {
+    w.style.top = `${top + i * (h + gap)}px`;
+    w.style.height = `${h}px`;
+  });
+  return { top, h, gap };
+}
 
 // Timing, in the hero timeline's seconds.
 export const HIW = {
@@ -31,7 +76,7 @@ const WINDOWS = [
   { bg: "linear-gradient(160deg, #F7E9E2, #EBD3C8)", dark: false },
   { bg: "#F3E6DF", dark: false },
   { bg: LILAC_WASH("60% 70% at 80% 30%", "60% 70% at 30% 80%"), dark: false },
-  { bg: COLOR.shadowGrey, dark: true },
+  { bg: "linear-gradient(200deg, #F5EAE5, #DFC5BC)", dark: false },
   { bg: COLOR.clay, dark: true },
 ];
 
@@ -40,10 +85,11 @@ const WINDOWS = [
 /** The left column: the chapter title, progress, and one block of text per step. */
 export function HowText() {
   return (
-    <div data-hiw="" className="absolute top-[22vh] left-8 z-30 w-[min(460px,40vw)] xl:left-14" style={{ visibility: "hidden" }}>
+    <div data-hiw="" className="absolute top-[22vh] left-8 z-30 w-[min(460px,40vw)] max-md:inset-x-6 max-md:top-[92px] max-md:w-auto xl:left-14" style={{ visibility: "hidden" }}>
       {/* The chapter title doubles as the step name: "How it works" on the first step, then each
           step's own name swaps into its place (Ryan, Dec 14), so there is no separate label line. */}
-      <h2 className="relative h-[1.25em] overflow-hidden font-display text-[22px] tracking-[-0.03em] text-shadow-grey">
+      <div className="max-md:flex max-md:items-center max-md:justify-between">
+      <h2 className="relative h-[1.25em] max-md:grow max-md:text-[19px] overflow-hidden font-display text-[22px] tracking-[-0.03em] text-shadow-grey">
         <span className="sr-only">{hiw.title}</span>
         {hiw.steps.map((s, i) => (
           <span key={s.label} aria-hidden="true" data-name={i} className="absolute inset-x-0 top-0 block whitespace-nowrap">
@@ -51,22 +97,23 @@ export function HowText() {
           </span>
         ))}
       </h2>
-      <div aria-hidden="true" className="mt-4 flex gap-2">
+      <div aria-hidden="true" className="mt-4 flex gap-2 max-md:mt-0 max-md:gap-1.5">
         {hiw.steps.map((s, i) => (
-          <span key={s.label} className="relative h-1 w-8 overflow-hidden rounded-full bg-line">
+          <span key={s.label} className="relative h-1 w-8 max-md:w-5 overflow-hidden rounded-full bg-line">
             <span data-dot={i} className="absolute inset-0 origin-left rounded-full bg-clay" />
           </span>
         ))}
       </div>
-      <div aria-hidden="true" className="relative mt-10 h-[300px]">
+      </div>
+      <div data-steps="" aria-hidden="true" className="relative mt-10 h-[300px] max-md:mt-4">
         {hiw.steps.map((s, i) => (
           <div key={s.label} data-step={i} className="absolute inset-0">
-            <h3 className="overflow-hidden pb-[0.08em] font-display text-[44px] leading-[1.06] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[50px]">
+            <h3 className="overflow-hidden pb-[0.08em] font-display text-[44px] leading-[1.06] tracking-[-0.04em] text-balance text-shadow-grey max-md:text-[clamp(23px,7vw,30px)] max-md:tracking-[-0.03em] xl:text-[50px]">
               <span data-line="" className="block">
                 {s.title}
               </span>
             </h3>
-            <p className="mt-4 overflow-hidden text-[19px] leading-[1.5] text-pretty text-body">
+            <p className="mt-4 overflow-hidden text-[19px] max-md:mt-2 max-md:text-[16px] leading-[1.5] text-pretty text-body">
               <span data-line="" className="block">
                 {s.body}
               </span>
@@ -89,16 +136,16 @@ export function HowText() {
 /** The windows. The wrapper rises in the hero's beat 4; the rail inside moves through the steps. */
 export function WindowRail() {
   return (
-    <div data-window="" aria-hidden="true" style={{ visibility: "hidden" }} className="absolute inset-y-0 right-[4vw] z-0 w-[46vw]">
+    <div data-window="" aria-hidden="true" style={{ visibility: "hidden" }} className="absolute inset-y-0 right-[4vw] z-0 w-[46vw] max-md:inset-x-3 max-md:w-auto">
       <div data-rail="" className="absolute inset-0 will-change-transform">
         {WINDOWS.map((w, i) => (
           <div
             key={i}
             data-win={i}
-            className="absolute inset-x-0 rounded-[44px]"
+            className="absolute inset-x-0 rounded-[44px] max-md:rounded-[32px]"
             style={{ top: `${(WIN_TOP + i * STEP) * 100}%`, height: `${WIN_H * 100}%`, background: w.bg }}
           >
-            <p className={`absolute top-6 left-7 font-mono text-[13px] ${w.dark ? "text-snow/75" : "text-smoky-rose"}`}>
+            <p className={`absolute top-6 left-7 font-mono max-md:hidden text-[13px] ${w.dark ? "text-snow/75" : "text-smoky-rose"}`}>
               {hiw.steps[i].label}
             </p>
           </div>
@@ -124,6 +171,9 @@ export function PhoneLayers() {
 
 type Q = (sel: string) => Element[];
 
+/** How much smaller the phone is drawn (1 except on phones). */
+export const phoneScale = (box: HTMLElement) => Number(box.style.scale) || 1;
+
 /**
  * Adds How it works to the hero's scrubbed timeline, starting at t0.
  * `stage` is the sticky stage; `phoneWrap` and `phoneEl` are the hero's phone.
@@ -137,10 +187,11 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
 
   // Places the rail at step f (0 to 4), splits the screen at the window edges, and masks the phone.
   const view = { f: 0 };
+  let geo = layoutHowItWorks(q, stage);
+  const box = q("[data-phone-box]")[0] as HTMLElement;
   const render = () => {
     const f = view.f;
-    const H = stage.clientHeight;
-    gsap.set(rail, { y: -STEP * H * f });
+    gsap.set(rail, { y: -(geo.h + geo.gap) * f });
     if (f <= 0) {
       // Before the first move the hero owns the phone: one full screen, no mask.
       layers[0].style.clipPath = FULL;
@@ -148,15 +199,17 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
       phoneEl.style.maskImage = phoneEl.style.webkitMaskImage = "";
       return;
     }
-    const pTop = phoneWrap.offsetTop;
+    // Everything below is in the phone's own px (on phones it is drawn smaller).
+    const k = phoneScale(box);
+    const pTop = box.offsetTop / k;
     const pH = phoneWrap.offsetHeight;
     const sTop = pTop + 10;
     const sH = pH - 20;
-    const gap = GAP * H;
+    const gap = geo.gap / k;
     const shown: [number, number][] = [];
     layers.forEach((ly, j) => {
-      const top = H * (WIN_TOP + STEP * (j - f));
-      const bot = top + H * WIN_H;
+      const top = (geo.top + (geo.h + geo.gap) * (j - f)) / k;
+      const bot = top + geo.h / k;
       // Each screen owns its window plus half of each gap, so the screens tile the phone exactly.
       const it = Math.min(sH, Math.max(0, top - gap / 2 - sTop));
       const ib = Math.min(sH, Math.max(0, sTop + sH - (bot + gap / 2)));
@@ -252,5 +305,8 @@ export function addHowItWorks(tl: gsap.core.Timeline, q: Q, t0: number, els: { s
   const end = t0 + hiwLength;
   if (tl.duration() < end) tl.to({}, { duration: end - tl.duration() });
 
-  return { refresh: render };
+  return {
+    layout: () => void (geo = layoutHowItWorks(q, stage)),
+    refresh: render,
+  };
 }

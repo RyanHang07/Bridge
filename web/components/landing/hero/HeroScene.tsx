@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { hero, phone } from "@/content/hero";
 import { heroCta, homeScreen, motionToggle } from "@/content/landing";
 import { Dither, dither } from "@/components/ui/Dither";
-import { HowText, PhoneLayers, WindowRail, addHowItWorks, hiwLength } from "@/components/landing/hero/HowItWorks";
+import { HowText, PhoneLayers, WindowRail, addHowItWorks, hiwLength, phoneScale } from "@/components/landing/hero/HowItWorks";
 import { UploadPhoto, UploadRow } from "@/components/app-screens/Upload";
 import { Bird } from "@/components/landing/hero/Bird";
 import { HANDOFF, VH_PER_SECOND } from "@/components/landing/hero/handoff";
@@ -73,6 +73,8 @@ export function HeroScene() {
       const sceneBox = one("[data-scene-box]");
       const phoneWrap = one("[data-phone-wrap]");
       const phoneEl = one("[data-phone]");
+      const phoneBox = one("[data-phone-box]");
+      const k = () => phoneScale(phoneBox);
       const screen = one("[data-phone-screen]");
       const slot = one("[data-icon-slot]");
       const stage = one("[data-stage]");
@@ -99,7 +101,8 @@ export function HeroScene() {
       const slotInset = () => {
         const s = slot.getBoundingClientRect();
         const r = screen.getBoundingClientRect();
-        return `inset(${s.top - r.top}px ${r.right - s.right}px ${r.bottom - s.bottom}px ${s.left - r.left}px round 14px)`;
+        const px = (n: number) => `${n / k()}px`; // clip-path works in the phone's own px
+        return `inset(${px(s.top - r.top)} ${px(r.right - s.right)} ${px(r.bottom - s.bottom)} ${px(s.left - r.left)} round 14px)`;
       };
 
       // ---- First frame (before the loader lifts) ----
@@ -334,8 +337,8 @@ export function HeroScene() {
           .to(q("[data-motion-toggle]"), { autoAlpha: 0, duration: 0.8 }, 0.3);
 
         // 2. Descend: the phone rises into place and the mark lands in its app icon slot.
-        tl.fromTo(phoneEl, { y: () => window.innerHeight * 0.95 }, { y: 0, duration: 1.5, ease: "power3.out" }, 1.8)
-          .to(markWrap, { scale: () => (ICON * MARK_IN_ICON) / markRest().w, duration: 1.3, ease: "power2.inOut" }, 1.4)
+        tl.fromTo(phoneEl, { y: () => (window.innerHeight * 0.95) / k() }, { y: 0, duration: 1.5, ease: "power3.out" }, 1.8)
+          .to(markWrap, { scale: () => (ICON * k() * MARK_IN_ICON) / markRest().w, duration: 1.3, ease: "power2.inOut" }, 1.4)
           .to(
             markWrap,
             {
@@ -355,8 +358,8 @@ export function HeroScene() {
           .fromTo(q("[data-app-content]"), { autoAlpha: 0, y: 10 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: OUT }, 4.3);
 
         // 4. Hand off: the first window rises behind the phone and How it works begins.
-        tl.fromTo(q("[data-window]"), { autoAlpha: 0, y: () => window.innerHeight * 0.35 }, { autoAlpha: 1, y: 0, duration: 1.4, ease: "power2.out" }, 4.8)
-          .fromTo(q("[data-hiw]"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 1.0, ease: OUT }, 5.4);
+        tl.fromTo(q("[data-window]"), { autoAlpha: 0, y: () => window.innerHeight * 0.35 }, { autoAlpha: 1, y: 0, duration: 1.4, ease: "power2.out" }, 4.4)
+          .fromTo(q("[data-hiw]"), { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 1.0, ease: OUT }, 3.6); // as the phone opens, so the left side is never blank for long
       } else {
         // Reduced motion: no travel, just crossfades between still frames.
         gsap.set(phoneEl, { y: 0 });
@@ -370,6 +373,7 @@ export function HeroScene() {
 
       // 5. How it works: the windows pass behind the still phone (its own file).
       const how = addHowItWorks(tl, q, HIW_AT, { stage, phoneWrap, phoneEl, reduced });
+      ScrollTrigger.addEventListener("refreshInit", how.layout);
       ScrollTrigger.addEventListener("refresh", how.refresh);
 
       // 6. Hand off to the cards (./handoff.ts): the clay window behind Bà's screen expands into a
@@ -379,6 +383,8 @@ export function HeroScene() {
       const hole = { p: 0 };
       const drawHole = () => {
         const p = hole.p;
+        // Fully open: hide the snow, or its clipped outer edge leaves a hairline across the clay.
+        snow.style.visibility = p >= 1 ? "hidden" : "";
         if (p <= 0) {
           snow.style.clipPath = "";
           lastWin.style.visibility = "";
@@ -410,7 +416,7 @@ export function HeroScene() {
       if (!reduced) {
         const at = (k: readonly [number, number]) => HANDOFF_AT + k[0];
         tl.fromTo(hole, { p: 0 }, { p: 1, duration: HANDOFF.hole[1], ease: "power2.inOut", onUpdate: drawHole, immediateRender: false }, at(HANDOFF.hole))
-          .fromTo(phoneWrap, { y: 0 }, { y: () => window.innerHeight * 1.1, duration: HANDOFF.drop[1], ease: "power2.in", immediateRender: false }, at(HANDOFF.drop));
+          .fromTo(phoneWrap, { y: 0 }, { y: () => (window.innerHeight * 1.1) / k(), duration: HANDOFF.drop[1], ease: "power2.in", immediateRender: false }, at(HANDOFF.drop));
       }
       if (tl.duration() < TOTAL) tl.to({}, { duration: TOTAL - tl.duration() });
       ScrollTrigger.addEventListener("refresh", drawHole);
@@ -460,6 +466,7 @@ export function HeroScene() {
       return () => {
         unsub();
         btn.removeEventListener("click", toggle);
+        ScrollTrigger.removeEventListener("refreshInit", how.layout);
         ScrollTrigger.removeEventListener("refresh", how.refresh);
         ScrollTrigger.removeEventListener("refresh", drawHole);
       };
@@ -470,9 +477,9 @@ export function HeroScene() {
   return (
     <section ref={root} id="top" aria-labelledby="hero-title" className="relative z-10" style={{ height: `${100 + TOTAL * VH_PER_SECOND}vh` }}>
       {/* Anchor for "See how it works": the point where beat 4 has finished and step 1 shows. */}
-      <span id="how-it-works" aria-hidden="true" className="absolute left-0" style={{ top: `calc((100% - 100svh) * ${(HIW_AT - 0.1) / TOTAL})` }} />
+      <span id="how-it-works" aria-hidden="true" className="absolute left-0" style={{ top: `calc((100% - 100vh) * ${(HIW_AT - 0.1) / TOTAL})` }} />
 
-      <div data-stage="" className="sticky top-0 isolate h-[100svh] min-h-[700px] overflow-hidden">
+      <div data-stage="" className="sticky top-0 isolate h-[100svh] min-h-[700px] overflow-hidden max-md:h-[100lvh] max-md:min-h-0">
         {/* The snow page. Everything but the phone, so the hand-off's hole can open it around the phone. */}
         <div data-snow="" className="absolute inset-0 bg-snow">
         <div data-haze="" className="absolute inset-0">
@@ -482,18 +489,18 @@ export function HeroScene() {
         {/* Hero copy */}
         {/* Copy and mark share one centre line: the copy is centred in the stage, and the scene box is
             shifted so the mark's own centre (not the box's) sits at 50%. */}
-        <div className="relative mx-auto flex h-full max-w-[1600px] items-center px-8 xl:px-14">
+        <div className="relative mx-auto flex h-full max-w-[1600px] items-center px-8 max-md:items-start max-md:px-6 max-md:pt-[96px] xl:px-14">
           <div data-copy="" className="relative z-30 max-w-[440px] xl:max-w-[480px] min-[1440px]:max-w-[540px]">
             <h1
               id="hero-title"
-              className="font-display text-[48px] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[56px] min-[1440px]:text-[64px]"
+              className="font-display text-[48px] max-md:text-[clamp(32px,10.3vw,44px)] leading-[1.05] tracking-[-0.04em] text-balance text-shadow-grey xl:text-[56px] min-[1440px]:text-[64px]"
             >
               {hero.headline}
             </h1>
-            <p className="mt-6 max-w-[520px] text-[18px] leading-[1.5] text-pretty text-body xl:text-[20px]">{hero.subline}</p>
+            <p className="mt-6 max-w-[520px] text-[18px] max-md:mt-5 max-md:text-[17px] md:max-lg:max-w-[310px] leading-[1.5] text-pretty text-body xl:text-[20px]">{hero.subline}</p>
             <a
               href={heroCta.href}
-              className="mt-8 inline-flex min-h-14 items-center rounded-full bg-clay px-8 text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
+              className="mt-8 max-md:mt-7 inline-flex min-h-14 items-center rounded-full bg-clay px-8 text-[18px] font-medium text-snow transition-colors duration-150 hover:bg-clay-dark focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none"
             >
               {heroCta.label}
             </a>
@@ -510,8 +517,8 @@ export function HeroScene() {
         <div
           data-scene-box=""
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-[1vw] z-20 w-[54vw] max-w-[900px] select-none"
-          style={{ aspectRatio: `${SCENE.w} / ${SCENE.h}`, translate: `0 -${((MARK_BOX.y + MARK_BOX.h / 2) / SCENE.h) * 100}%` }}
+          className="pointer-events-none absolute top-1/2 right-[1vw] z-20 w-[54vw] max-w-[900px] select-none max-md:top-[calc(50svh+210px)] max-md:right-auto max-md:left-1/2 max-md:w-[min(118vw,62svh)] max-md:[--shift:-56.5%]"
+          style={{ aspectRatio: `${SCENE.w} / ${SCENE.h}`, translate: `var(--shift, 0px) -${((MARK_BOX.y + MARK_BOX.h / 2) / SCENE.h) * 100}%` }}
         >
           <svg viewBox={`0 0 ${SCENE.w} ${SCENE.h}`} className="absolute inset-0 h-full w-full" style={EDGE_MASK}>
           </svg>
@@ -574,7 +581,7 @@ export function HeroScene() {
           data-motion-toggle=""
           aria-pressed={motion === "paused"}
           hidden={motion === "off"}
-          className="absolute bottom-6 left-8 z-30 inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-[14px] text-smoky-rose transition-colors duration-150 hover:bg-tint focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none xl:left-14"
+          className="absolute bottom-6 left-8 z-30 max-md:top-[calc(100svh-60px)] max-md:bottom-auto max-md:left-3 inline-flex min-h-12 items-center gap-2 rounded-full px-4 text-[14px] text-smoky-rose transition-colors duration-150 hover:bg-tint focus-visible:shadow-[0_0_0_4px_var(--color-snow),0_0_0_7px_var(--color-spectrum)] focus-visible:outline-none xl:left-14"
         >
           <span aria-hidden="true" className="inline-flex gap-[3px]">
             {motion === "paused" ? (
@@ -586,12 +593,13 @@ export function HeroScene() {
               </>
             )}
           </span>
-          {motion === "paused" ? motionToggle.play : motionToggle.pause}
+          <span className="max-md:sr-only">{motion === "paused" ? motionToggle.play : motionToggle.pause}</span>
         </button>
         </div>
 
         {/* Mom's phone (beats 2 to 5) */}
-        <div data-phone-wrap="" aria-hidden="true" className="absolute top-1/2 right-[calc(27vw-145px)] z-10 -mt-[300px] h-[600px] w-[290px]">
+        <div data-phone-box="" aria-hidden="true" className="absolute top-1/2 right-[calc(27vw-145px)] z-10 -mt-[300px] h-[600px] w-[290px] origin-top max-md:top-[280px] max-md:right-auto max-md:left-1/2 max-md:mt-0 max-md:-ml-[145px] max-md:h-[500px]">
+          <div data-phone-wrap="" className="h-full w-full">
           <div data-phone="" className="h-full w-full rounded-[44px] bg-shadow-grey p-[10px] shadow-[0_30px_60px_-20px_rgba(41,37,38,0.35),inset_0_0_0_1px_rgba(255,255,255,0.09)]" style={{ transform: "translateY(110vh)" }}>
             <div data-phone-screen="" className="relative h-full w-full overflow-hidden rounded-[34px] bg-[linear-gradient(170deg,#F6EEEA_0%,#FFFCFA_60%)]">
               <div className="flex items-center justify-between px-6 pt-3 text-[12px] font-semibold text-shadow-grey">
@@ -619,6 +627,7 @@ export function HeroScene() {
               </div>
               <PhoneLayers />
             </div>
+          </div>
           </div>
         </div>
       </div>

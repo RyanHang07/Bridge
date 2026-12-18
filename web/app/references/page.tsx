@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "References · Bridge" };
 // Full citations for every study the landing page uses. Numbers match the research cards.
 export default function ReferencesPage() {
   return (
-    <main className="min-h-svh bg-snow px-8 py-20 xl:px-14">
+    <main className="min-h-svh bg-snow px-8 py-20 max-md:px-5 max-md:py-10 xl:px-14">
       <div className="mx-auto max-w-[760px]">
         <a
           href={r.back.href}
@@ -14,11 +14,11 @@ export default function ReferencesPage() {
         >
           ← {r.back.label}
         </a>
-        <h1 className="mt-8 font-display text-[48px] leading-[1.05] tracking-[-0.04em] text-shadow-grey">{r.title}</h1>
+        <h1 className="mt-8 font-display text-[48px] max-md:text-[38px] leading-[1.05] tracking-[-0.04em] text-shadow-grey">{r.title}</h1>
         <p className="mt-4 text-[18px] leading-[1.5] text-body">{r.intro}</p>
         <ol className="mt-12 space-y-8">
           {r.items.map((it) => (
-            <li key={it.n} id={`ref-${it.n}`} className="grid grid-cols-[40px_1fr] gap-2 border-t border-shadow-grey/10 pt-6">
+            <li key={it.n} id={`ref-${it.n}`} className="grid grid-cols-[40px_1fr] gap-2 max-md:grid-cols-[32px_1fr] border-t border-shadow-grey/10 pt-6">
               <span className="font-mono text-[14px] text-clay">[{it.n}]</span>
               <div>
                 <p className="text-[17px] leading-[1.55] text-shadow-grey">{it.cite}</p>
