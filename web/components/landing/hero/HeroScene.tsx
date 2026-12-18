@@ -234,6 +234,14 @@ export function HeroScene() {
         gsap.to(wing, { keyframes: { rotation: [0, 70, -26, 70, -26, 70, -26, 70, -26, 70, -26, 60, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
         gsap.to(far, { keyframes: { rotation: [0, -40, 18, -40, 18, -40, 18, -40, 18, -30, 0] }, duration: dur, ease: "none", overwrite: "auto" }),
       ];
+      // Some birds are drawn mirrored (their perch group has a negative x scale), so a path written
+      // in their own space would point the wrong way. dir() is +1 or -1 per bird to undo that, so
+      // every bird flies out up and to the right of the screen, and faces where it travels.
+      const dir = (name: string) => {
+        const g = one(`[data-bird-scroll="${name}"]`)?.parentElement as unknown as SVGGraphicsElement | null;
+        const m = g?.transform?.baseVal?.consolidate()?.matrix;
+        return m && m.a < 0 ? -1 : 1;
+      };
       const leave = (v: number) => {
         if (reduced) return;
         if (arrival.isActive()) arrival.progress(1);
@@ -247,10 +255,14 @@ export function HeroScene() {
           const far = one(`[data-wing-far="${b.name}"]`);
           flight!
             .to(one(`[data-bird-body="${b.name}"]`), { y: 0, duration: 0.1 }, at)
-            .to(one(`[data-bird-face="${b.name}"]`), { scaleX: 1, duration: 0.01 }, at) // turn to face the way out
+            .to(one(`[data-bird-face="${b.name}"]`), { scaleX: dir(b.name), duration: 0.01 }, at) // turn to face the way out
             .to(one(`[data-legs="${b.name}"]`), { autoAlpha: 0, duration: 0.15 }, at + 0.08)
             .to(far, { autoAlpha: 1, duration: 0.1 }, at)
-            .to(one(`[data-bird-scroll="${b.name}"]`), { x: 430 + i * 30, y: -260 - i * 25, rotation: -10, duration: 1.6, ease: "power1.in" }, at)
+            .to(
+              one(`[data-bird-scroll="${b.name}"]`),
+              { x: dir(b.name) * (560 + i * 40), y: -380 - i * 30, rotation: -10 * dir(b.name), duration: 1.6, ease: "power1.in" },
+              at,
+            )
             .add(flapLoop(wing, far, 1.6), at);
         });
         flight.timeScale(pace(v));
@@ -271,7 +283,7 @@ export function HeroScene() {
           const far = one(`[data-wing-far="${b.name}"]`);
           const body = one(`[data-bird-body="${b.name}"]`);
           flight!
-            .set(one(`[data-bird-face="${b.name}"]`), { scaleX: -1 }, 0) // facing home
+            .set(one(`[data-bird-face="${b.name}"]`), { scaleX: -dir(b.name) }, 0) // facing home
             .set(far, { autoAlpha: 1 }, 0)
             .to(one(`[data-bird-scroll="${b.name}"]`), { x: 0, y: 0, rotation: 0, duration: 1.5, ease: "power2.out" }, at)
             .add(flapLoop(wing, far, 1.45), at)
@@ -281,20 +293,22 @@ export function HeroScene() {
         });
         flight.timeScale(pace(v));
       };
-      // Past this point (well before the phone arrives) the birds must be gone: a fly-away still
-      // under way is finished at once, so no bird is ever left in the scene.
+      // Past this point (well before the phone arrives) the birds should be on their way out. While
+      // scrolling they always fly (never vanish): a fly-away still under way here speeds up to at
+      // least 3x, so it is over in about half a second.
       const GONE_BY = 0.9;
       function steer(t: number, v: number) {
         if (t > 0.12 && (mode === "perched" || mode === "returning")) leave(v);
         else if (t < 0.05 && (mode === "away" || mode === "leaving")) comeBack(v);
         else if (flight && (mode === "leaving" || mode === "returning")) flight.timeScale(Math.max(flight.timeScale(), pace(v)));
-        if (t > GONE_BY && mode === "leaving") flight?.progress(1);
+        if (t > GONE_BY && mode === "leaving") flight?.timeScale(Math.max(flight.timeScale(), 3));
       }
       // Some moves skip the in-between updates (a reload partway down, a jump from the nav), so the
-      // birds also sync to wherever the page is, and jump straight to "away" when it's past GONE_BY.
-      const syncFlight = () => {
-        const st = tl.scrollTrigger;
-        if (st) steer(st.progress * TOTAL, 0);
+      // birds also sync to wherever the page is. With no scroll to watch, a page already past
+      // GONE_BY has them away at once (unseen), so none is left perched in the cleared scene.
+      const syncFlight = (t: number) => {
+        steer(t, 0);
+        if (t > GONE_BY && mode === "leaving") flight?.progress(1);
       };
 
       // ---- Scroll beats 1 to 4, scrubbed (so scrolling up plays them backward) ----
@@ -307,7 +321,7 @@ export function HeroScene() {
           scrub: 0.7,
           invalidateOnRefresh: true,
           onUpdate: (self) => steer(self.progress * TOTAL, self.getVelocity()),
-          onRefresh: (self) => steer(self.progress * TOTAL, 0),
+          onRefresh: (self) => syncFlight(self.progress * TOTAL),
         },
       });
 
@@ -424,7 +438,7 @@ export function HeroScene() {
       };
 
       const unsub = loaderStore.onDone((how) => {
-        syncFlight();
+        if (tl.scrollTrigger) syncFlight(tl.scrollTrigger.progress * TOTAL);
         if (how === "flew" && !reduced && mode === "perched") {
           arrival.eventCallback("onComplete", startIdle).play();
         } else {
