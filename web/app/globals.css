@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+/* Bridge design tokens. */
+@theme {
+  --color-snow: #FFFCFA;          /* background */
+  --color-shadow-grey: #292526;   /* text, dark surfaces */
+  --color-smoky-rose: #845454;    /* muted text, source lines */
+  --color-clay: #784343;          /* primary buttons */
+  --color-clay-dark: #6a3a3a;     /* primary button hover */
+  --color-spectrum: #4F4FFF;      /* accent: links, "New this visit", ~10% of a screen */
+  --color-card-dark: #3A3435;
+  --color-muted-on-dark: #C9A9A9;
+  --color-line: #E9DEDA;          /* dividers only, never text */
+  --color-urgent: #C62828;        /* 911 only, always with icon + label. Never in the hero. */
+  --color-body: #4B4344;          /* hero subline */
+  --color-tint: #F6EEEA;          /* soft clay surfaces */
+  --color-paper: #FBF7F1;         /* the note photo's paper */
+  --color-ink: #3b3536;           /* the note photo's print */
+  --color-clay-1: #EAD3CB;        /* light clay, background patterns */
+
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-display: var(--font-sora), var(--font-hanken), system-ui, sans-serif;
+  --font-mono: var(--font-ubuntu-mono), ui-monospace, monospace;
+
+  --spacing-tap: 48px;            /* minimum tap target */
+  --spacing-tap-ba: 64px;         /* Bà's screen */
+
+  /* Motion tokens. */
+  --ease-bridge-out: cubic-bezier(0.2, 0.8, 0.2, 1);   /* enters */
+  --ease-bridge-swap: cubic-bezier(0.65, 0, 0.35, 1);  /* swaps */
+  --duration-micro: 150ms;
+  --duration-swap: 250ms;
+  --duration-enter: 450ms;
+  --duration-moment: 1200ms;
+}
+
+body {
+  background: var(--color-snow);
+  color: var(--color-shadow-grey);
+}
+
+/* Chat: a new message fades in once, 150 ms, rising 4 px.
+   Opacity and transform only; nothing under reduced motion. Never used on the 911 card. */
+@keyframes chat-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.chat-in { animation: chat-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1); } /* Bridge out (lib/motion.ts) */
+@media (prefers-reduced-motion: reduce) {
+  .chat-in { animation: none; }
+}
