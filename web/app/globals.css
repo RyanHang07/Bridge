@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A laptop-height window: the app tightens what sits above it, so its main button is never cut off. */
+@custom-variant short (@media (min-width: 768px) and (max-height: 820px));
+
 /* Bridge design tokens. */
 @theme {
   --color-snow: #FFFCFA;          /* background */

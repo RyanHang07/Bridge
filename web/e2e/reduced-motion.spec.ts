@@ -28,7 +28,7 @@ test("reduced motion: chat answers don't fade in, and the mark holds still on te
   await expect(you(page).locator('[data-answer="changed"]')).toHaveCSS("animation-name", "none");
   await still(you(page).locator("[data-chat] [data-ai-status] svg"));
 
-  for (const n of ["Check the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await press(page, n);
+  for (const n of ["Review the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await press(page, n);
   await page.getByRole("button", { name: "Skip the wait" }).click();
   const next = them(page).getByRole("button", { name: "Tiếp" });
   await next.click();

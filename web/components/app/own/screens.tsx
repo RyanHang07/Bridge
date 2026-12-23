@@ -7,10 +7,12 @@ import { approve, chat, progress, split, unreadable } from "@/content/app";
 import { own, ownBa, sampleNote } from "@/content/own";
 import { MAX_NOTE, NOT_READ, TIME_SLOTS, TIME_WORDS, type CheckedCard, type Lang } from "@/lib/own/pipeline";
 import { preparePhoto } from "@/lib/own/photo";
-import { Countdown, Eyebrow, H, type View } from "../screens/Family";
-import { Button, Cite, Confidence, FlagRow, Placeholder, Segmented, SourceLine, Step } from "../ui";
+import { MealText } from "../MealText";
+import { saysDose } from "@/lib/meal";
+import { Countdown, Eyebrow, H, HeldNote, type View } from "../screens/Family";
+import { ActionBar, Button, Cite, Confidence, FlagRow, Placeholder, Segmented, SourceLine, Step } from "../ui";
 import { cardRows } from "./cardRows";
-import { Field, inputClass, Problem } from "./fields";
+import { Field, inputClass, Page, Problem } from "./fields";
 import type { Own, PhotoIn } from "./useOwn";
 import { HearCard } from "./voice";
 import { OwnAsk } from "./Ask";
@@ -68,6 +70,7 @@ export function NoteScreen({ o, view }: P) {
   const [problem, setProblem] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const form = useId();
   const hasNote = n.mode === "text" ? !!n.text.trim() : n.photos.length > 0;
   const ok = hasNote && !!n.patient.name.trim() && !!n.patient.born.trim() && n.madeUp && !loading;
 
@@ -89,7 +92,16 @@ export function NoteScreen({ o, view }: P) {
   }
 
   return (
+    <Page
+      view={view}
+      bar={
+        <Button type="submit" form={form} disabled={!ok}>
+          {t.start}
+        </Button>
+      }
+    >
     <form
+      id={form}
       className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault();
@@ -153,16 +165,14 @@ export function NoteScreen({ o, view }: P) {
         {t.madeUp}
       </label>
       {problem ? <Problem>{problem}</Problem> : null}
-      <Button type="submit" disabled={!ok}>
-        {t.start}
-      </Button>
     </form>
+    </Page>
   );
 }
 
 /* ---------- The run ---------- */
 
-export function RunScreen({ o }: P) {
+export function RunScreen({ o, view }: P) {
   const t = own.run;
   const now = { read: 0, write: 2, check: 3 }[o.stage];
   const rows = [
@@ -172,7 +182,32 @@ export function RunScreen({ o }: P) {
     { i: 3, label: t.check, by: o.who!.checker },
   ];
   return (
-    <>
+    <Page
+      view={view}
+      bar={
+        o.error ? (
+          <Button onClick={o.retry}>{t.retry}</Button>
+        ) : (
+          <Button variant="secondary" onClick={o.cancel}>
+            {progress.cancel}
+          </Button>
+        )
+      }
+      aside={
+        o.error ? (
+          <>
+            {o.error.kind === "key" ? (
+              <Button variant="quiet" onClick={o.lock}>
+                {t.changeKeys}
+              </Button>
+            ) : null}
+            <Button variant="secondary" onClick={o.cancel}>
+              {t.changeNote}
+            </Button>
+          </>
+        ) : null
+      }
+    >
       <Head eyebrow={t.eyebrow} title={t.title} />
       <p className="w-fit rounded-full bg-tint px-3 py-1 text-[12.5px] font-medium text-clay">{t.live}</p>
       <Emergency o={o} />
@@ -182,48 +217,36 @@ export function RunScreen({ o }: P) {
         ))}
       </ol>
       {o.error ? (
-        <>
-          <Problem>
-            {t.failed} {own.errors[o.error.kind](o.error.provider)}
-          </Problem>
-          <Button onClick={o.retry}>{t.retry}</Button>
-          <Button variant="secondary" onClick={o.cancel}>
-            {t.changeNote}
-          </Button>
-          {o.error.kind === "key" ? (
-            <Button variant="quiet" onClick={o.lock}>
-              {t.changeKeys}
-            </Button>
-          ) : null}
-        </>
+        <Problem>
+          {t.failed} {own.errors[o.error.kind](o.error.provider)}
+        </Problem>
       ) : (
-        <>
-          <p className="text-[14px] text-smoky-rose">{t.wait}</p>
-          <Button variant="secondary" onClick={o.cancel}>
-            {progress.cancel}
-          </Button>
-        </>
+        <p className="text-[14px] text-smoky-rose">{t.wait}</p>
       )}
-    </>
+    </Page>
   );
 }
 
-export function MissingScreen({ o }: P) {
+export function MissingScreen({ o, view }: P) {
   const t = own.missing;
   return (
-    <>
+    <Page
+      view={view}
+      bar={<Button onClick={o.cancel}>{t.retake}</Button>}
+      aside={
+        <Button variant="secondary" onClick={o.continueMissing}>
+          {t.go}
+        </Button>
+      }
+    >
       <Head eyebrow={t.eyebrow} title={t.title} body={t.body} />
       <Emergency o={o} />
       <Problem>{o.missing}</Problem>
-      <Button onClick={o.cancel}>{t.retake}</Button>
-      <Button variant="secondary" onClick={o.continueMissing}>
-        {t.go}
-      </Button>
-    </>
+    </Page>
   );
 }
 
-export function WordScreen({ o }: P) {
+export function WordScreen({ o, view }: P) {
   const t = own.word;
   const w = o.unclear[o.asked];
   const mark = `[?${w.id}]`;
@@ -234,7 +257,14 @@ export function WordScreen({ o }: P) {
   const word = picked === "other" ? typed.trim() : picked === "cant" ? null : (options.find((x) => x.id === picked)?.label ?? "");
   const ready = picked === "cant" || !!word;
   return (
-    <>
+    <Page
+      view={view}
+      bar={
+        <Button disabled={!ready} onClick={() => o.answer(word)}>
+          {!picked ? t.pick : word ? `${t.confirm}: ${word}` : t.confirm}
+        </Button>
+      }
+    >
       <Head eyebrow={t.eyebrow(o.asked + 1, o.unclear.length)} title={t.title} />
       <Emergency o={o} />
       <div>
@@ -270,10 +300,7 @@ export function WordScreen({ o }: P) {
       </div>
       {picked === "other" ? <Field label={t.otherLabel}>{(p) => <input {...p} className={inputClass} value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field> : null}
       <p className="text-[14.5px] leading-snug text-body">{picked === "cant" ? t.cantHint : t.microcopy}</p>
-      <Button disabled={!ready} onClick={() => o.answer(word)}>
-        {!picked ? t.pick : word ? `${t.confirm}: ${word}` : t.confirm}
-      </Button>
-    </>
+    </Page>
   );
 }
 
@@ -291,16 +318,15 @@ function Flags({ o, bare }: { o: Own; bare?: boolean }) {
   );
 }
 
-export function StoppedScreen({ o }: P) {
+export function StoppedScreen({ o, view }: P) {
   const t = own.stopped;
   return (
-    <>
+    <Page view={view} bar={<Button onClick={() => o.go("note")}>{own.run.changeNote}</Button>}>
       <Head eyebrow={t.eyebrow} title={t.title} body={t.body} />
       <Emergency o={o} />
       {!o.output?.doc_check.is_medical_note ? <Problem>{t.notNote}</Problem> : o.flags.length ? null : <Problem>{t.none}</Problem>}
       <Flags o={o} />
-      <Button onClick={() => o.go("note")}>{own.run.changeNote}</Button>
-    </>
+    </Page>
   );
 }
 
@@ -353,7 +379,7 @@ export function ResultsScreen({ o, view }: P) {
                 ))}
             </>
           ) : (
-            r.text
+            saysDose(r.text) ? <MealText text={r.text} /> : r.text
           )}
           <Cite lines={r.sources} active={rowLit(i)} onClick={() => openLine(i)} />
         </li>
@@ -414,21 +440,19 @@ export function ResultsScreen({ o, view }: P) {
   ) : (
     <p className="text-[14.5px] text-body">{own.results.none}</p>
   );
-  const next = (className: string) =>
-    o.cards.length ? (
-      <Button className={className} onClick={() => o.go("check")}>
-        {own.results.next}
-      </Button>
-    ) : (
-      <Button variant="secondary" className={className} onClick={o.again}>
-        {own.approve.again}
-      </Button>
-    );
+  const next = o.cards.length ? (
+    <Button onClick={() => o.go("check")}>{own.results.next}</Button>
+  ) : (
+    <Button variant="secondary" onClick={o.again}>
+      {own.approve.again}
+    </Button>
+  );
   const tabClass = (on: boolean) => `h-12 rounded-full text-[14px] font-medium whitespace-nowrap focus-visible:shadow-[0_0_0_3px_var(--color-spectrum)] focus-visible:outline-none ${on ? "bg-shadow-grey text-white" : "text-shadow-grey"}`;
 
   if (phone)
     return (
-      <div ref={box} className="flex flex-1 flex-col gap-4">
+      <div ref={box} className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col gap-4 px-5 pt-4 pb-6">
         <Head eyebrow={own.results.subtitle} title={own.results.title} />
         <Emergency o={o} />
         <div role="tablist" aria-label={own.results.title} className="grid grid-cols-4 rounded-full border border-line bg-white p-1">
@@ -452,7 +476,8 @@ export function ResultsScreen({ o, view }: P) {
             <OwnAsk o={o} />
           )}
         </div>
-        <div className="sticky bottom-0 -mx-5 -mb-6 border-t border-line bg-snow px-5 py-3">{next("w-full")}</div>
+        </div>
+        <ActionBar view={view}>{next}</ActionBar>
       </div>
     );
 
@@ -460,7 +485,8 @@ export function ResultsScreen({ o, view }: P) {
   const frame = "flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white";
   const head = "flex-none border-b border-line px-5 py-2.5 text-[13px] font-semibold text-shadow-grey";
   return (
-    <div ref={box} className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-6">
+    <div ref={box} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col px-7 pt-5 pb-4">
       <div className="flex flex-none items-end justify-between gap-6">
         <Head eyebrow={own.results.subtitle} title={own.results.title} />
         <div role="tablist" aria-label={own.results.title} className="flex flex-none rounded-full border border-line bg-white p-1">
@@ -508,14 +534,10 @@ export function ResultsScreen({ o, view }: P) {
           </>
         )}
       </div>
-      <div className="mt-4 flex flex-none items-center justify-end gap-4">
-        {o.emergency.length ? (
-          <div className="min-w-0 flex-1">
-            <Emergency o={o} />
-          </div>
-        ) : null}
-        {next("h-16 flex-none px-7")}
       </div>
+      <ActionBar view={view} lead={o.emergency.length ? <Emergency o={o} /> : undefined}>
+        {next}
+      </ActionBar>
     </div>
   );
 }
@@ -530,7 +552,7 @@ function Words({ title, rows, change }: { title: string; rows: { label?: string;
       {rows.map((r, i) => (
         <p key={i}>
           {r.label ? <b className="font-semibold">{r.label}: </b> : null}
-          {r.text}
+          <MealText text={r.text} />
         </p>
       ))}
     </div>
@@ -544,10 +566,21 @@ export function CheckScreen({ o, view }: P) {
   const { writer, checker } = o.who!;
   const small = "text-[12px] font-medium text-smoky-rose";
   return (
-    <>
+    <Page
+      view={view}
+      wide
+      bar={
+        <Button disabled={left > 0} onClick={() => o.go("approve")}>
+          {left ? t.left(left) : t.next}
+        </Button>
+      }
+    >
       <div>
         <Head eyebrow={t.eyebrow} title={t.title} body={t.body} />
-        {writer === checker ? null : <p className="mt-1 font-mono text-[12px] text-smoky-rose">{t.two(writer, checker)}</p>}
+        <p data-can-change="" className="mt-2 text-[15.5px] leading-snug text-shadow-grey">
+          <b className="font-semibold">{t.canChange.label}</b> {t.canChange.text}
+        </p>
+        {writer === checker ? null : <p className="mt-2 font-mono text-[12px] text-smoky-rose">{t.two(writer, checker)}</p>}
       </div>
       <Emergency o={o} />
       {writer === checker ? <Problem>{t.one(writer)}</Problem> : null}
@@ -558,7 +591,7 @@ export function CheckScreen({ o, view }: P) {
           const change = c.card.type === "medicine" && c.card.change !== "none" ? c.card.change : null;
           const cited = c.card.sources.filter((n) => n >= 1 && n <= o.lines.length);
           return (
-            <li key={i} className={`rounded-2xl border bg-white ${held || c.warnings.length ? "border-[#F0D3B0]" : "border-line"}`}>
+            <li key={i} data-check-card="" className={`rounded-2xl border bg-white ${held || c.warnings.length ? "border-[#F0D3B0]" : "border-line"}`}>
               <div className={`grid gap-3 px-4 py-3.5 ${view === "phone" ? "" : "grid-cols-2 gap-6"}`}>
                 <div lang={lang}>
                   <p className={small}>{t.original[lang]}</p>
@@ -585,6 +618,17 @@ export function CheckScreen({ o, view }: P) {
                   {t.warning(w)}
                 </p>
               ))}
+              {c.canPlain && (c.hold === "term" || c.plain) ? (
+                <div data-plain="" role="group" aria-label={`${t.term.words}: ${c.text.title}`} className="mx-4 mt-3 flex flex-col items-start gap-2 rounded-xl border border-dashed border-spectrum/60 bg-[#F4F4FF] px-3 py-2.5">
+                  {c.plain ? null : <p className="text-[14.5px] leading-snug text-shadow-grey">{t.hold.term}</p>}
+                  <p role="status" className={`text-[13.5px] leading-snug ${c.plain ? "text-spectrum" : "text-body"}`}>
+                    {c.plain ? t.term.set : t.term.hint}
+                  </p>
+                  <Button variant={c.plain ? "secondary" : "primary"} aria-label={`${c.plain ? t.term.undo : t.term.use}: ${c.text.title}`} onClick={() => o.setPlain(i, !c.plain)}>
+                    {c.plain ? t.term.undo : t.term.use}
+                  </Button>
+                </div>
+              ) : null}
               {c.hold === "time" || c.timeSet ? (
                 <fieldset data-set-time="" className="mx-4 mt-3 rounded-xl border border-dashed border-spectrum/60 bg-[#F4F4FF] px-3 py-2.5">
                   <legend className="sr-only">{`${t.time.ask} ${c.text.title}`}</legend>
@@ -615,7 +659,7 @@ export function CheckScreen({ o, view }: P) {
                 {c.hold ? (
                   <>
                     <Confidence level="low" label={t.held} />
-                    <span className="text-[14px] leading-snug text-body">{t.hold[c.hold]}</span>
+                    {c.canPlain ? null : <span className="text-[14px] leading-snug text-body">{t.hold[c.hold]}</span>}
                   </>
                 ) : (
                   <>
@@ -633,10 +677,7 @@ export function CheckScreen({ o, view }: P) {
           );
         })}
       </ol>
-      <Button disabled={left > 0} onClick={() => o.go("approve")}>
-        {left ? t.left(left) : t.next}
-      </Button>
-    </>
+    </Page>
   );
 }
 
@@ -651,12 +692,32 @@ function List({ title, children, held }: { title: string; children: ReactNode; h
   );
 }
 
-export function OwnApproveScreen({ o, onSeeTheirs }: P & { onSeeTheirs?: () => void }) {
+export function OwnApproveScreen({ o, view, onSeeTheirs }: P & { onSeeTheirs?: () => void }) {
   const t = own.approve;
   const held = o.cards.filter((c) => !o.ready.includes(c));
   const english = (c: CheckedCard) => c.back?.title ?? c.text.title;
+  const again = (
+    <Button variant="secondary" onClick={o.again}>
+      {t.again}
+    </Button>
+  );
+  const idle = o.share === "idle";
+  const see = o.share === "shared" && onSeeTheirs ? <Button onClick={onSeeTheirs}>{approve.seeTheirs}</Button> : null;
   return (
-    <>
+    <Page
+      view={view}
+      lead={idle && o.ready.length && held.length ? <HeldNote items={held.map(english)} /> : undefined}
+      bar={idle ? o.ready.length ? <Button onClick={o.approve}>{t.button(o.ready.length)}</Button> : again : o.share === "shared" ? (see ?? again) : null}
+      aside={
+        idle ? (
+          <Button variant="secondary" onClick={() => o.go("check")}>
+            {t.back}
+          </Button>
+        ) : see ? (
+          again
+        ) : null
+      }
+    >
       <Head
         eyebrow={approve.eyebrow}
         title={o.share === "shared" ? approve.sharedTitle : o.share === "undo" ? approve.undoTitle : approve.title}
@@ -692,20 +753,6 @@ export function OwnApproveScreen({ o, onSeeTheirs }: P & { onSeeTheirs?: () => v
           ))}
         </List>
       ) : null}
-      {o.share === "idle" ? (
-        <>
-          {o.ready.length ? <Button onClick={o.approve}>{t.button(o.ready.length)}</Button> : null}
-          <Button variant="secondary" onClick={() => o.go("check")}>
-            {t.back}
-          </Button>
-        </>
-      ) : null}
-      {o.share === "shared" && onSeeTheirs ? <Button onClick={onSeeTheirs}>{approve.seeTheirs}</Button> : null}
-      {o.share === "shared" || (o.share === "idle" && !o.ready.length) ? (
-        <Button variant="secondary" onClick={o.again}>
-          {t.again}
-        </Button>
-      ) : null}
-    </>
+    </Page>
   );
 }

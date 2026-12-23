@@ -57,13 +57,14 @@ test("Spanish: the model flagged the interpreter itself, and the check shows a l
   const interp = you(page).locator('[data-question="interpreter"]');
   await expect(interp).toBeVisible();
   await expect(interp).not.toContainText("Added by hand");
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
+  await you(page).getByText("Learn more", { exact: true }).click();
   await expect(you(page).locator("[data-handoff-example]")).toContainText("Example, not from this note");
 });
 
 test("interpreter handoff: keeping the weak line holds only that line, unvoiced, and adds a question", async ({ page }) => {
   await toResults(page);
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
   await press(page, "Keep as is");
   await expect(you(page).locator("[data-handoff]")).toContainText("This one matters too much to guess. Ask for an interpreter at the next visit.");
   await press(page, "Go to approval");
@@ -80,7 +81,7 @@ test("interpreter handoff: keeping the weak line holds only that line, unvoiced,
 
 test("911: the word to say, then 'Let them know?' and a simulated text that says tapped, never called", async ({ page }) => {
   await toResults(page);
-  for (const n of ["Check the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await press(page, n);
+  for (const n of ["Review the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await press(page, n);
   await page.getByRole("button", { name: "Skip the wait" }).click();
   for (let i = 0; i < 3; i++) await them(page).getByRole("button", { name: "Tiếp" }).click(); // hello, medicine, its check
   const card = them(page).locator('[role="note"]').filter({ hasText: "911" });

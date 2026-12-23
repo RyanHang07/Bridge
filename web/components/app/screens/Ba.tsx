@@ -9,6 +9,7 @@ import { ba as baCopy, call911, emergency, handoff } from "@/content/app";
 import { backTranslation, outputs, pillLooks, type Lang, type MedicineCard } from "@/content/demo/case1";
 import { TIME_WORDS, type TimeSlot } from "@/lib/own/pipeline";
 import { MedCard } from "../MedCard";
+import { MealText } from "../MealText";
 import { TalkingMark, type Mood } from "../TalkingMark";
 import { Button, EmergencyCard, PlayIcon, TranslationLabel } from "../ui";
 import type { View } from "./Family";
@@ -176,7 +177,7 @@ export function BaMedicineScreen({ view, lang, tag, plainer, onNext, person, aml
       <Shell view={view}>
         <PreviewTag text={tag ?? t.preview} />
         <ChatHead speaking={clip.playing} audio={clip.el} />
-        <MedCard size="ba" lang={lang} named={named} pill={pill} takeLabel={t.take} take={take} changeLabel={amlo ? t.same : t.changed} changed={!amlo} illustration={person ? illustration(lang, person) : t.illustration} />
+        <MedCard size="ba" lang={lang} named={named} pill={pill} takeLabel={t.take} take={<MealText text={take} />} changeLabel={amlo ? t.same : t.changed} changed={!amlo} illustration={person ? illustration(lang, person) : t.illustration} />
         <TranslationLabel text={t.translated} lang={lang} />
         <div className="mt-auto flex flex-col gap-3 pt-2">
           {/* A line held for an interpreter is never voiced, so the card has no clip until then. */}

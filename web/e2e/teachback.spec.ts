@@ -23,7 +23,7 @@ async function toTheirPhone(page: Page, lang: "vi" | "es") {
   await you(page).getByRole("radio", { name: "deltoid" }).click();
   await press(page, "Confirm: deltoid");
   await press(page, "Skip the replay");
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
   if (lang === "vi") await press(page, "Use the plainer words");
   await press(page, "Go to approval");
   await press(page, /Approve and share/);

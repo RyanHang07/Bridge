@@ -44,6 +44,8 @@ for (const size of SIZES) {
     });
 
     test("cards: all six can be picked, scrolling reads to the end, and the row clears on the way out", async ({ page }) => {
+      // About 26 s of this is waiting for the page to settle, so a busy computer needs more than 30 s.
+      test.setTimeout(60_000);
       await page.goto("/");
       await page.waitForTimeout(2_500);
       const rest = await page.evaluate(() => document.querySelector("#safety")!.getBoundingClientRect().top + scrollY);

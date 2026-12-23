@@ -9,7 +9,7 @@ import { useId, useState } from "react";
 import { pickLanguage, pair, pronounHint, nameHint, demoCode, greeting, showCode, theirSetup, type Person, type Pronoun } from "@/content/onboarding";
 import type { Lang } from "@/content/demo/case1";
 import { TalkingMark } from "../TalkingMark";
-import { Button } from "../ui";
+import { ActionBar, Button } from "../ui";
 import { AppBar, Eyebrow, H, type View } from "./Family";
 
 const ring = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-snow),0_0_0_6px_var(--color-spectrum)]";
@@ -156,7 +156,7 @@ export function PairScreen({
   return (
     <div className="flex min-h-full flex-col">
       <AppBar view={view} />
-      <div className={phone ? "flex flex-1 flex-col gap-5 px-5 pt-6 pb-6" : "mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-5 px-8 pt-14 pb-12"}>
+      <div className={phone ? "flex flex-1 flex-col gap-5 px-5 pt-6 pb-6" : "mx-auto flex w-full max-w-[560px] flex-1 flex-col gap-5 px-8 pt-8 pb-6"}>
         <div>
           <Eyebrow>{pair.eyebrow}</Eyebrow>
           <div className="mt-1">
@@ -211,18 +211,24 @@ export function PairScreen({
 
         <p className="text-[13px] text-smoky-rose">{pair.privacy}</p>
 
-        <div className={`flex gap-3 ${phone ? "mt-auto flex-col" : "items-center"}`}>
-          <Button data-tap="pair-connect" onClick={connect} disabled={!code.trim()}>
-            {pair.connect}
-          </Button>
-          <Button variant="quiet" onClick={onSkip} aria-describedby={`${id}-skip`}>
-            {pair.skip}
-          </Button>
-          <p id={`${id}-skip`} className="text-[13px] text-smoky-rose">
-            {pair.skipHint}
-          </p>
-        </div>
       </div>
+      <ActionBar
+        view={view}
+        aside={
+          <>
+            <Button variant="quiet" onClick={onSkip} aria-describedby={`${id}-skip`}>
+              {pair.skip}
+            </Button>
+            <p id={`${id}-skip`} className={`text-[13px] text-smoky-rose ${phone ? "text-center" : "order-first"}`}>
+              {pair.skipHint}
+            </p>
+          </>
+        }
+      >
+        <Button data-tap="pair-connect" onClick={connect} disabled={!code.trim()}>
+          {pair.connect}
+        </Button>
+      </ActionBar>
     </div>
   );
 }

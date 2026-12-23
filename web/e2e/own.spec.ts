@@ -114,16 +114,23 @@ test("full run: the gates hold, and keys reach only their own provider", async (
   await expect(you(page)).toContainText("Ask the caregiver about this.");
   await expect(you(page)).toContainText("500 mg, morning and evening with meals");
   await expect(you(page).locator("[data-own-911]")).toBeInViewport({ ratio: 1 });
-  await expect(you(page).getByRole("button", { name: "Check the cards" })).toBeInViewport({ ratio: 1 });
+  await expect(you(page).getByRole("button", { name: "Review the cards" })).toBeInViewport({ ratio: 1 });
   await axe(page, "results, before sharing");
 
-  await press(page, "Check the cards");
+  await press(page, "Review the cards");
   await expect(you(page)).toContainText("Written by Gemini, translated back by Claude");
-  await expect(you(page)).toContainText("also the usual word for low blood sugar");
+  // The tricky term on a For line holds the card until a caregiver picks the plainer words.
+  await expect(you(page).getByRole("button", { name: "It matches: Metformin" })).toHaveCount(0);
+  await expect(you(page)).toContainText("can be read as “low blood sugar”");
   await expect(you(page)).toContainText("A number changed when it was translated back");
   await expect(you(page).getByRole("button", { name: "It matches: Amlodipine" })).toHaveCount(0);
-  await expect(you(page).getByRole("button", { name: "2 cards left to check" })).toBeDisabled();
+  await expect(you(page).getByRole("button", { name: "1 card left to check" })).toBeDisabled();
   await axe(page, "check");
+  await press(page, "Use the plainer words: Metformin");
+  await expect(you(page)).toContainText("Thuốc giúp giảm đường trong máu");
+  await expect(you(page)).toContainText("fixed words, not by AI");
+  await expect(you(page).getByRole("button", { name: "2 cards left to check" })).toBeDisabled();
+  await axe(page, "check, plainer words");
   await press(page, "It matches: Metformin");
   await press(page, "It matches: Khi nào gọi 911");
   await press(page, "Go to approval");
@@ -194,7 +201,7 @@ test("one key: the weaker check is stated; a bad answer can be retried", async (
   // The 911 words are up even though the AI failed.
   await expect(you(page).getByText("Call 911 if any of these are happening now:")).toBeVisible();
   await press(page, "Try again");
-  await press(page, "Check the cards");
+  await press(page, "Review the cards");
   await expect(you(page)).toContainText("Weaker check: Gemini wrote the cards and also checked them.");
 });
 
@@ -239,8 +246,9 @@ test("photo on a phone: a missing part and an unreadable word are asked about, n
     await you(page).getByRole("tab", { name: tab }).click();
     await axe(page, `phone results, ${tab}`);
   }
-  await press(page, "Check the cards");
+  await press(page, "Review the cards");
   await expect(you(page)).toContainText("It uses a line that couldn't be fully read.");
+  await press(page, "Use the plainer words: Metformin");
   await press(page, "Doesn't match: Metformin");
   await expect(you(page)).toContainText("Ask a professional interpreter");
   await press(page, "Go to approval");
@@ -281,8 +289,10 @@ test("voice: you hear the card first, and your loved one hears the same clip", a
   const playing = () => page.evaluate(() => [...document.querySelectorAll("audio")].filter((a) => !a.paused).map((a) => a.src));
   await addKeys(page);
   await startSample(page);
-  await press(page, "Check the cards");
+  await press(page, "Review the cards");
   // A held card has no voice to share.
+  await expect(you(page).getByRole("button", { name: /^Hear it/ })).toHaveCount(1);
+  await press(page, "Use the plainer words: Metformin");
   await expect(you(page).getByRole("button", { name: /^Hear it/ })).toHaveCount(2);
   await press(page, "Hear it: Metformin");
   await expect(you(page).getByRole("alert")).toContainText("The voice didn't load");
@@ -290,7 +300,7 @@ test("voice: you hear the card first, and your loved one hears the same clip", a
   await expect(you(page).getByRole("button", { name: "Pause: Metformin" })).toBeVisible();
   const [mine] = await playing();
   expect(mine).toMatch(/^blob:/);
-  expect(spoken).toEqual([{ key: GEMINI, text: "Metformin.\nDùng năm trăm mi-li-gam, sáng và tối cùng bữa ăn.\nĐể Hạ đường huyết." }]);
+  expect(spoken).toEqual([{ key: GEMINI, text: "Metformin.\nDùng năm trăm mi-li-gam, sáng và tối cùng bữa ăn.\nĐể Thuốc giúp giảm đường trong máu." }]);
   await axe(page, "check, with a voice playing");
 
   await press(page, "It matches: Metformin");
@@ -322,12 +332,13 @@ test("a card with no time: a caregiver sets a named time, checks it again, and t
   const { strangers } = await providers(page, [{ body: timed }], [{ body: { cards: timedBack } }]);
   await addKeys(page);
   await startSample(page);
-  await press(page, "Check the cards");
+  await press(page, "Review the cards");
   const set = you(page).locator("[data-set-time]");
   await expect(you(page)).toContainText("Time not set");
   await expect(you(page).getByRole("button", { name: "It matches: Amlodipine" })).toHaveCount(0);
-  await expect(you(page).getByRole("button", { name: "2 cards left to check" })).toBeDisabled();
+  await expect(you(page).getByRole("button", { name: "1 card left to check" })).toBeDisabled();
   await axe(page, "check, time not set");
+  await press(page, "Use the plainer words: Metformin");
 
   await set.getByRole("button", { name: "Morning" }).click();
   await expect(set.getByRole("button", { name: "Morning" })).toHaveAttribute("aria-pressed", "true");
@@ -403,6 +414,17 @@ test("ask about the note: answers show only after code checks them, with lines; 
   await expect(ask.locator("[data-saved-questions]")).toContainText("Is she getting worse?");
   await axe(page, "chat, answered");
 
+  // Over 300 characters: it says so, and nothing can be sent, by button or by Enter.
+  const before = sent.length;
+  await input.fill("x".repeat(301));
+  await expect(ask).toContainText("Keep it under 300 characters.");
+  await expect(ask.getByRole("button", { name: "Ask" })).toBeDisabled();
+  await input.press("Enter");
+  await expect(input).toHaveValue("x".repeat(301));
+  expect(sent.length).toBe(before);
+  await input.fill("x".repeat(300));
+  await expect(ask.getByRole("button", { name: "Ask" })).toBeEnabled();
+
   // A 911 word in the question: the page's 911 card comes into view, the mark steps out.
   await input.fill("She has chest pain right now");
   await input.press("Enter");
@@ -426,6 +448,8 @@ test("ask: if an answer fails, Bridge's mark goes back to its last real message"
   const input = ask.getByLabel("Your question about the note");
   await input.fill("Is she still on metformin?");
   await input.press("Enter");
+  // One question at a time: the next one only sends once this answer is in.
+  await expect(ask.locator('[data-kind="answer"]')).toContainText("500 mg");
   await expect(ask.locator("[data-msg]").first().locator("[data-talking-mark]")).toHaveCount(1);
   await input.fill("What about her blood pressure?");
   await input.press("Enter");
@@ -460,4 +484,33 @@ test("reduced motion: the own-key chat's thinking mark holds a still pose", asyn
   expect(await mark.evaluate((e) => e.innerHTML)).toBe(a);
   release();
   await expect(ask.locator('[data-kind="answer"]')).toHaveCSS("animation-name", "none");
+});
+
+test("911 card: only the signs on the note's 911 line; a low blood sugar sign elsewhere isn't one", async ({ page }) => {
+  await providers(page, [{ body: output }], [{ body: { cards: back } }]);
+  await addKeys(page);
+  await press(page, "Fill in a made-up example");
+  const box = you(page).locator("textarea");
+  const text = await box.inputValue();
+  await box.fill(text.replace(" RTC/911", " Hypoglycemia sx reviewed: shaky, sweaty, confused -> eat\n   sugar, recheck.\n RTC/911"));
+  await page.getByLabel("This note is made up").check();
+  await press(page, "Read the note");
+  await expect(page.getByRole("heading", { name: "The visit, in plain words" })).toBeVisible();
+  const card = you(page).locator("[data-own-911]");
+  await expect(card).toContainText("chest pain, trouble breathing, or fainting.");
+  await expect(card).toContainText("Note line 11: RTC/911: CP, SOB, syncope.");
+  await expect(card).not.toContainText("confus");
+});
+
+test("the tricky term: left alone, the card stays held and never reaches your loved one", async ({ page }) => {
+  await providers(page, [{ body: output }], [{ body: { cards: [{ ...back[0], for: "Low blood sugar" }, back[1], back[2]] } }]);
+  await addKeys(page);
+  await startSample(page);
+  await press(page, "Review the cards");
+  // Read back as "low blood sugar", the plainer words would be a guess, so they aren't offered.
+  await expect(you(page)).toContainText("can be read as “low blood sugar”");
+  await expect(you(page).getByRole("button", { name: /Use the plainer words/ })).toHaveCount(0);
+  await press(page, "It matches: Khi nào gọi 911");
+  await press(page, "Go to approval");
+  await expect(you(page).getByRole("button", { name: "Approve and share 1 card" })).toBeVisible();
 });

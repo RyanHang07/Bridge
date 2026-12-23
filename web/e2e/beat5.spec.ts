@@ -35,7 +35,7 @@ async function toShared(page: Page, opts: { missing?: boolean; remove?: string }
     await you(page).getByRole("tab", { name: "Ask", exact: true }).click();
     await you(page).locator(`[data-question="${opts.remove}"]`).getByRole("button", { name: "Remove" }).click();
   }
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
   await press(page, "Use the plainer words");
   await press(page, "Go to approval");
   await expect(you(page).locator("[data-update-text]")).toHaveCount(0); // nothing before it's shared

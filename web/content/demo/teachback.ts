@@ -80,11 +80,11 @@ export const teach: Record<Lang, Record<TeachId, Teach>> = {
       lines: [14, 15],
       question: "Si tiembla, suda o se confunde, ¿qué va a hacer?",
       choices: [
-        { id: "sweet", pic: "sweet", text: "Comer azúcar y revisar otra vez", right: true },
+        { id: "sweet", pic: "sweet", text: "Comer azúcar y medir su azúcar otra vez", right: true },
         { id: "sleep", pic: "sleep", text: "Irse a dormir" },
         { id: "water", pic: "water", text: "Tomar agua" },
       ],
-      again: "Se lo digo de otra forma: si tiembla o suda, coma algo con azúcar. Después, revise su azúcar otra vez.",
+      again: "Se lo digo de otra forma: si tiembla o suda, coma algo con azúcar. Después, vuelva a medir su azúcar en la sangre.",
       thanks: "Gracias. Entonces Bridge lo explicó bien.",
     },
   },

@@ -227,9 +227,9 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-svh flex-col bg-tint [--chrome:202px] md:[--chrome:264px]">
+    <div className="flex min-h-svh flex-col bg-tint [--chrome:202px] md:[--chrome:264px] short:[--chrome:187px]">
       <header className="relative z-20 border-b border-line bg-snow">
-        <div className="flex h-16 items-center justify-between gap-x-2 px-3 md:h-[72px] md:gap-x-6 md:px-8">
+        <div className="flex h-16 items-center justify-between gap-x-2 px-3 md:h-[72px] short:h-14 md:gap-x-6 md:px-8">
           <Link href="/" className={`inline-flex min-h-12 items-center min-w-12 gap-2 rounded-lg max-md:justify-center md:pr-2 text-[15px] font-medium text-clay underline-offset-4 hover:underline ${ring}`}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <path d="M8.5 2.5L4 7l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -265,7 +265,7 @@ export function AppShell() {
         ref={stage}
         onPointerDownCapture={takeOver}
         onKeyDownCapture={takeOver}
-        className={`mx-auto flex w-full flex-1 justify-center md:gap-6 md:px-6 md:py-5 lg:gap-12 ${wide ? "" : "min-[1180px]:invisible"} ${view === "desktop" ? "max-w-[1600px] xl:gap-8" : ""}`}
+        className={`mx-auto flex w-full flex-1 justify-center md:gap-6 md:px-6 md:py-5 short:py-2.5 lg:gap-12 ${wide ? "" : "min-[1180px]:invisible"} ${view === "desktop" ? "max-w-[1600px] xl:gap-8" : ""}`}
       >
         {showYou ? (
           <Side side="you" title={walkthrough.you} className={view === "desktop" ? "flex-1" : "w-full md:max-w-[390px]"}>

@@ -162,10 +162,10 @@ function startDither(section: HTMLElement, canvas: HTMLCanvasElement) {
     return false;
   };
 
-  const draw = () => {
+  const draw = (t = now()) => {
     if (!ready) return;
     gl.uniform1f(uP, state.p);
-    gl.uniform1f(uT, now());
+    gl.uniform1f(uT, t);
     gl.uniform4fv(uR, ripples);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
@@ -174,8 +174,10 @@ function startDither(section: HTMLElement, canvas: HTMLCanvasElement) {
   const loop = () => {
     raf = 0;
     if (!visible || reduced) return;
-    draw();
-    if (rippling(now())) raf = requestAnimationFrame(loop);
+    const t = now();
+    if (rippling(t)) raf = requestAnimationFrame(loop);
+    else ripples.fill(0); // the last frame: no ring left at all, so no dot stays tinted
+    draw(t);
   };
   const kick = () => {
     if (!raf && visible && !reduced) raf = requestAnimationFrame(loop);

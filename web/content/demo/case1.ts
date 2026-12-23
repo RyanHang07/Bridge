@@ -105,7 +105,7 @@ export const outputs: Record<Lang, Output> = {
     cards: [
       { type: "medicine", title: "Metformina", change: "dose_changed", take: "500 mg, con el desayuno y con la cena", time_pending: false, for: "Para el azúcar en la sangre", sources: [11, 12, 29, 37] },
       { type: "medicine", title: "Amlodipino", change: "none", take: "5 mg, 1 vez al día", time_pending: true, for: "Para la presión alta", sources: [10] },
-      { type: "important_today", title: "Azúcar baja", text: "Si tiembla, suda o se confunde, coma azúcar y revise otra vez.", sources: [14, 15] },
+      { type: "important_today", title: "Azúcar baja", text: "Si tiembla, suda o se confunde, coma azúcar y mida su azúcar otra vez.", sources: [14, 15] },
       { type: "important_today", title: "Llame al 911", text: "Si tiene dolor de pecho, falta de aire o se desmaya.", sources: [16] },
       { type: "done_today", title: "Vacuna de la gripe", text: "Hoy le pusieron la vacuna de la gripe en el brazo izquierdo.", sources: [17] },
     ],
@@ -176,7 +176,7 @@ export const backTranslation: Record<Lang, { label: string; original: string; ba
       original: "Hạ đường huyết",
       back: "Lower blood sugar",
       confidence: "low",
-      note: "Can read as the opposite: it's also the usual word for low blood sugar. Flagged by hand for this demo. The second AI didn't catch it.",
+      note: "Can read as the opposite: low blood sugar. Flagged by hand for this demo. The second AI missed it.",
       fallback: "Thuốc giúp giảm đường trong máu",
       fallbackBack: "Medicine helps reduce sugar in blood",
     },

@@ -11,7 +11,7 @@ export const chapters = [
   { who: "you", title: "Add the note" },
   { who: "you", title: "Check one word" },
   { who: "you", title: "Read it plainly" },
-  { who: "you", title: "Check the translation" },
+  { who: "you", title: "Review the translation" },
   { who: "you", title: "Approve" },
   { who: "loved-one", title: "They read and listen" },
 ] as const;
@@ -48,7 +48,7 @@ export const beats: Record<string, Beat> = {
       { tap: "cite", hold: 4200, say: "You get the visit in plain English. Every sentence has a source." },
       { tap: "line", hold: 3200, say: "The source opens the exact line in the note." },
       { tap: "tab-cards", hold: 2400, say: "The medicines become short cards." },
-      { tap: "to-verify", hold: 3600, say: "Next, you check what your loved one will read." },
+      { tap: "to-verify", hold: 3600, say: "Next, you review what your loved one will read." },
     ],
   },
   verify: {

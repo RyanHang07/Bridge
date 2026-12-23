@@ -57,7 +57,7 @@ test("keyboard only: ask, add a question, share, copy the update, and answer tea
   await expect(you(page).locator('[data-answer="worse"]')).toContainText("On your questions for the clinic");
 
   // Through approval to sharing.
-  for (const n of ["Check the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await go(page, "you", named(n), n);
+  for (const n of ["Review the translation", "Use the plainer words", "Go to approval", "Approve and share 4 cards"]) await go(page, "you", named(n), n);
   await page.getByRole("button", { name: "Skip the wait" }).press("Enter");
   await go(page, "you", attr("data-copy-update"), "Copy the message");
   await expect(you(page).getByRole("status").filter({ hasText: /Copied/ })).toBeVisible();

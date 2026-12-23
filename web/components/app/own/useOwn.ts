@@ -6,10 +6,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { approve as approveCopy } from "@/content/app";
-import { answerWord, backTranslate, checkCards, checkSummary, emergencyLines, readPhotos, roles, toLines, withTime, writeCards, type CheckedCard, type Flag, type Lang, type Output, type Patient, type SummaryRow, type TimeSlot, type Unclear } from "@/lib/own/pipeline";
+import { answerWord, backTranslate, checkCards, checkSummary, emergencyLines, readPhotos, roles, toLines, withPlain, withTime, writeCards, type CheckedCard, type Flag, type Lang, type Output, type Patient, type SummaryRow, type TimeSlot, type Unclear } from "@/lib/own/pipeline";
 import { ProviderError, type ErrorKind, type Photo, type Provider } from "@/lib/own/providers";
 import { speak } from "@/lib/own/speech";
-import { find911Keywords, plainSymptoms } from "@/lib/emergency-keywords";
+import { find911ForCard, plainSymptoms } from "@/lib/emergency-keywords";
 import { askNote, urgentQuestion, type CheckFail, type LiveAnswer } from "@/lib/own/ask";
 import type { Keys } from "@/lib/own/vault";
 
@@ -44,6 +44,8 @@ const start = {
   verdicts: {} as Record<number, boolean>,
   /** Times a caregiver set on cards held only for their time. */
   times: {} as Record<number, TimeSlot>,
+  /** Cards where a caregiver picked the plainer words for a tricky term. */
+  plain: {} as Record<number, boolean>,
   share: "idle" as "idle" | "undo" | "shared",
   endsAt: 0,
   at: 0,
@@ -138,7 +140,10 @@ export function useOwn() {
   }
 
   // Memoized: a card's clip is cached by the card object, so it must stay the same object between renders.
-  const cards = useMemo(() => s.cards.map((c, i) => (s.times[i] ? withTime(c, s.times[i], note.lang) : c)), [s.cards, s.times, note.lang]);
+  const cards = useMemo(() => s.cards.map((c, i) => {
+    const w = s.plain[i] ? withPlain(c) : c;
+    return s.times[i] ? withTime(w, s.times[i], note.lang) : w;
+  }), [s.cards, s.plain, s.times, note.lang]);
   const ready = cards.filter((c, i) => !c.hold && s.verdicts[i] === true);
 
   return {
@@ -150,7 +155,7 @@ export function useOwn() {
     ready,
     emergency: emergencyLines(s.lines),
     /** The symptoms on those lines, in plain words. */
-    symptoms: plainSymptoms(find911Keywords(s.lines)),
+    symptoms: plainSymptoms(find911ForCard(s.lines)),
     /** The card's clip as a playable URL: made once, on the first tap. */
     clip: async (c: CheckedCard, lines: string[]): Promise<string> => {
       const have = clips.current.get(c);
@@ -212,6 +217,13 @@ export function useOwn() {
         else delete times[i];
         delete verdicts[i];
         return { ...x, times, verdicts };
+      }),
+    /** Use the plainer words for a held term, or go back to the original. Either way the card waits for your check. */
+    setPlain: (i: number, on: boolean) =>
+      set((x) => {
+        const verdicts = { ...x.verdicts };
+        delete verdicts[i];
+        return { ...x, plain: { ...x.plain, [i]: on }, verdicts };
       }),
     /** One question at a time: the 911 check runs on it first, in code; the answer shows only once checked. */
     askQuestion: async (q: string) => {

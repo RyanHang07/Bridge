@@ -7,6 +7,7 @@ const you = (page: Page) => page.locator('[data-side="you"]');
 const them = (page: Page) => page.locator('[data-side="loved-one"]');
 
 async function axe(page: Page) {
+  await page.waitForTimeout(400); // let the step tracker's words finish fading in
   await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
   return page.evaluate(async () => {
     const { axe } = window as unknown as { axe: { run: (d: Document) => Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } };

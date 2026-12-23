@@ -1,5 +1,6 @@
 import { ba } from "@/content/app";
 import { backTranslation, outputs, pillLooks, type MedicineCard } from "@/content/demo/case1";
+import { MealText } from "@/components/app/MealText";
 import { MedCard } from "@/components/app/MedCard";
 import { PlayIcon, TranslationLabel } from "@/components/app/ui";
 import { MarkSvg } from "@/components/ui/Mark";
@@ -32,7 +33,7 @@ export function BaCardScreen() {
           named={{ for: <Words text={why} />, looks: <Words text={look.vi} />, name: <Words text="Metformin 500 mg" /> }}
           pill={{ shape: look.shape, color: look.color }}
           takeLabel={t.take}
-          take={<Words text={card.take} />}
+          take={<MealText text={card.take} render={(s) => <Words text={s} />} icon={(n) => <span data-word="">{n}</span>} />}
           changeLabel={t.changed}
           changed
           newBottle={t.newBottle}

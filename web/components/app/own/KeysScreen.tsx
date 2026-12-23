@@ -2,13 +2,13 @@
 
 // Add, unlock or forget your keys. Keys are checked with the provider before they're saved.
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { own } from "@/content/own";
 import { checkKey, ProviderError } from "@/lib/own/providers";
 import { forgetVault, loadVault, open, saveVault, seal, type Keys } from "@/lib/own/vault";
 import { Button } from "../ui";
 import { Eyebrow, H } from "../screens/Family";
-import { Field, inputClass, Problem } from "./fields";
+import { Field, inputClass, Page, Problem } from "./fields";
 
 const t = own.keys;
 function Safety() {
@@ -24,7 +24,8 @@ function Safety() {
   );
 }
 
-export function KeysScreen({ onKeys }: { onKeys: (k: Keys) => void }) {
+export function KeysScreen({ onKeys, view }: { onKeys: (k: Keys) => void; view: "phone" | "desktop" }) {
+  const form = useId();
   const [vault, setVault] = useState(loadVault);
   const [claude, setClaude] = useState("");
   const [gemini, setGemini] = useState("");
@@ -67,16 +68,28 @@ export function KeysScreen({ onKeys }: { onKeys: (k: Keys) => void }) {
 
   if (unsaved)
     return (
-      <>
+      <Page view={view} bar={<Button onClick={() => onKeys(unsaved)}>{t.goOn}</Button>}>
         <H>{t.title}</H>
         <Problem>{t.notSaved}</Problem>
-        <Button onClick={() => onKeys(unsaved)}>{t.goOn}</Button>
-      </>
+      </Page>
     );
 
   const secret = { type: "password", autoComplete: "off", spellCheck: false, autoCapitalize: "none", className: inputClass } as const;
   return (
-    <>
+    <Page
+      view={view}
+      bar={
+        vault ? (
+          <Button type="submit" form={form} disabled={busy || !pass}>
+            {busy ? t.unlocking : t.unlock}
+          </Button>
+        ) : (
+          <Button type="submit" form={form} disabled={busy}>
+            {busy ? t.saving : t.save}
+          </Button>
+        )
+      }
+    >
       <div>
         <Eyebrow>{t.eyebrow}</Eyebrow>
         <div className="mt-1">
@@ -85,12 +98,9 @@ export function KeysScreen({ onKeys }: { onKeys: (k: Keys) => void }) {
         <p className="mt-2 text-[15.5px] leading-relaxed text-body">{vault ? t.unlockBody : t.body}</p>
       </div>
       {vault ? (
-        <form onSubmit={unlock} className="flex flex-col gap-4">
+        <form id={form} onSubmit={unlock} className="flex flex-col gap-4">
           <Field label={t.passphrase}>{(p) => <input {...p} {...secret} autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} />}</Field>
           {problem ? <Problem>{problem}</Problem> : null}
-          <Button type="submit" disabled={busy || !pass}>
-            {busy ? t.unlocking : t.unlock}
-          </Button>
           <Button
             variant="quiet"
             onClick={() => {
@@ -106,7 +116,7 @@ export function KeysScreen({ onKeys }: { onKeys: (k: Keys) => void }) {
           </Button>
         </form>
       ) : (
-        <form onSubmit={save} className="flex flex-col gap-4">
+        <form id={form} onSubmit={save} className="flex flex-col gap-4">
           <Field label={t.claude} hint={t.claudeHint}>
             {(p) => <input {...p} {...secret} value={claude} onChange={(e) => setClaude(e.target.value)} />}
           </Field>
@@ -118,12 +128,9 @@ export function KeysScreen({ onKeys }: { onKeys: (k: Keys) => void }) {
           </Field>
           <Field label={t.again}>{(p) => <input {...p} {...secret} autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />}</Field>
           {problem ? <Problem>{problem}</Problem> : null}
-          <Button type="submit" disabled={busy}>
-            {busy ? t.saving : t.save}
-          </Button>
         </form>
       )}
       <Safety />
-    </>
+    </Page>
   );
 }

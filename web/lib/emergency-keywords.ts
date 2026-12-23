@@ -98,6 +98,31 @@ export function plainSymptoms(hits: KeywordHit[]): string[] {
   return [...new Set(Object.values(PLAIN))].filter((x) => found.has(x));
 }
 
+// 911 on its own (not part of a phone number or an ID), or the emergency room.
+const SAYS_EMERGENCY = /(^|[^\d-])911(?![\d-])|\b(ED|ER)\b|emergency (room|department)/i;
+const ENDS = /[.;!]\s*$/;
+
+/**
+ * The hits for the 911 card. When the note says when to call 911 or go to the ER, only the signs it lists there count:
+ * "confused -> eat sugar" elsewhere is not a reason to call. That passage is the 911 or ER line plus the lines it
+ * runs on from or into (no full stop between them, so wrapped lines and lists stay whole). If it names no
+ * sign code knows, every hit counts, so narrowing never leaves the card without its signs.
+ */
+export function find911ForCard(lines: string[]): KeywordHit[] {
+  const hits = find911Keywords(lines);
+  const passage = new Set<number>();
+  lines.forEach((l, i) => {
+    if (!SAYS_EMERGENCY.test(l)) return;
+    let from = i;
+    let to = i;
+    while (from > 0 && lines[from - 1].trim() && !ENDS.test(lines[from - 1])) from--;
+    while (to + 1 < lines.length && lines[to + 1].trim() && !ENDS.test(lines[to])) to++;
+    for (let n = from; n <= to; n++) passage.add(n + 1);
+  });
+  const said = hits.filter((h) => passage.has(h.line));
+  return plainSymptoms(said).length ? said : hits;
+}
+
 /** True when the banner should show from the keyword check alone. */
 export function shouldShow911Banner(lines: string[]): boolean {
   return find911Keywords(lines).length > 0;

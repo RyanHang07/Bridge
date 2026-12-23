@@ -3,7 +3,7 @@
 // that fails a check is held, with the reason shown. Nothing is dropped silently.
 
 import { z } from "zod";
-import { find911Keywords, fold } from "../emergency-keywords.ts";
+import { find911ForCard, fold } from "../emergency-keywords.ts";
 import { backTranslatePrompt, cardsPrompt } from "./prompts.ts";
 import { ask, ProviderError, type Photo, type Provider } from "./providers.ts";
 import type { Keys } from "./vault.ts";
@@ -178,7 +178,35 @@ const TRICKY: Record<Lang, { term: string; also: string }[]> = {
   es: [],
 };
 
-export type Hold = "time" | "unread" | "source" | "back" | "numbers";
+// On a medicine's For line, "hạ đường huyết" can say the medicine is for low blood sugar: the opposite of
+// metformin, and the more usual reading of the words alone. So the card is held. A caregiver can swap in fixed
+// plainer words (the demo's), but only when the read-back says the medicine lowers sugar: on a card that
+// really is about low blood sugar, those words would be the wrong ones.
+const TERM = /hạ đường huyết/giu;
+const LOWERS = /\b(lower(s|ing)?|reduc(e|es|ing)|decreas(e|es|ing)|bring(s|ing)? down)\b/i;
+const IS_LOW = /\b(low (blood )?(sugar|glucose)|hypogly\w*|treat\w*|rais(e|es|ing)|increas(e|es|ing))\b/i;
+const PLAIN = { term: "giảm đường trong máu", whole: "Thuốc giúp giảm đường trong máu", back: "Medicine helps reduce sugar in blood" };
+
+const termOnFor = (card: Card, lang: Lang) => lang === "vi" && card.type === "medicine" && !!card.for && card.for.normalize("NFC").search(TERM) >= 0;
+const canPlain = (back: CardText | null) => !!back?.for && LOWERS.test(back.for) && !IS_LOW.test(back.for);
+
+/** The caregiver picks the plainer words on a card held for its term. Fixed words, not AI. Then its time, if it has none. */
+export function withPlain(c: CheckedCard): CheckedCard {
+  if (c.hold !== "term" || !c.canPlain || c.card.type !== "medicine" || !c.back) return c;
+  const was = c.card.for!.normalize("NFC").trim();
+  const alone = was.replace(TERM, "").replace(/[\s.]/g, "") === "";
+  const now = alone ? PLAIN.whole : was.replace(TERM, PLAIN.term);
+  return {
+    ...c,
+    card: { ...c.card, for: now },
+    text: { ...c.text, for: now },
+    back: alone ? { ...c.back, for: PLAIN.back } : c.back,
+    hold: c.card.time_pending ? "time" : null,
+    plain: true,
+  };
+}
+
+export type Hold = "time" | "unread" | "source" | "back" | "numbers" | "term";
 export type Warning = { kind: "tricky"; term: string; also: string } | { kind: "number"; numbers: string[] };
 export type CheckedCard = {
   card: Card;
@@ -187,6 +215,9 @@ export type CheckedCard = {
   hold: Hold | null;
   warnings: Warning[];
   is911: boolean;
+  /** Held for its term: whether the fixed plainer words fit, and whether a caregiver picked them. */
+  canPlain?: boolean;
+  plain?: boolean;
   /** A named time a caregiver set on a card the note gave no time for. */
   timeSet?: TimeSlot;
 };
@@ -233,16 +264,19 @@ export function checkCards(cards: Card[], back: (CardText | null)[], lines: stri
           ? "back"
           : !numbersMatch(text, b)
             ? "numbers"
-            : card.type === "medicine" && card.time_pending
-              ? "time"
-              : null;
-    const all = fold(joined(text));
+            : termOnFor(card, lang)
+              ? "term"
+              : card.type === "medicine" && card.time_pending
+                ? "time"
+                : null;
+    // The hold says it for the For line; the warning is for the same words anywhere else on the card.
+    const all = fold(joined(hold === "term" ? { ...text, for: text.for?.normalize("NFC").replace(TERM, "") } : text));
     const extra = numbersNotInNote(text, card.sources.map((n) => lines[n - 1] ?? ""));
     const warnings: Warning[] = [
       ...TRICKY[lang].filter((t) => all.includes(fold(t.term))).map((t) => ({ kind: "tricky" as const, ...t })),
       ...(extra.length ? [{ kind: "number" as const, numbers: extra }] : []),
     ];
-    return { card, text, back: b, hold, warnings, is911: card.type !== "medicine" && /(^|\D)911(\D|$)/.test(joined(text)) };
+    return { card, text, back: b, hold, canPlain: hold === "term" && canPlain(b), warnings, is911: card.type !== "medicine" && /(^|\D)911(\D|$)/.test(joined(text)) };
   });
 }
 
@@ -264,5 +298,5 @@ export function checkSummary(out: Output, lines: string[]): { summary: SummaryRo
 
 /** 911 words found in the note by the keyword list, before any AI answers. Lines are unique and in order. */
 export function emergencyLines(lines: string[]): number[] {
-  return [...new Set(find911Keywords(lines).map((h) => h.line))];
+  return [...new Set(find911ForCard(lines).map((h) => h.line))];
 }

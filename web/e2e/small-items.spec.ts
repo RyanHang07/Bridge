@@ -48,7 +48,7 @@ test("a caregiver sets the amlodipine time; it's shared and shows on their phone
   await you(page).getByRole("radio", { name: "deltoid" }).click();
   await press(page, "Confirm: deltoid");
   await press(page, "Skip the replay");
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
   await press(page, "Use the plainer words");
   await press(page, "Go to approval");
   await expect(you(page).getByRole("button", { name: "Approve and share 4 cards" })).toBeVisible();

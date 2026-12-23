@@ -1,5 +1,6 @@
 import { verify } from "@/content/app";
 import { backTranslation } from "@/content/demo/case1";
+import { MealText } from "@/components/app/MealText";
 import { Confidence } from "@/components/app/ui";
 import { fakeButton, Head, hiddenLayer, layer } from "./parts";
 
@@ -15,10 +16,12 @@ function Lines({ r }: { r: Row }) {
     <div className="px-3.5 pt-2.5 pb-2 text-[14px] leading-[1.35] text-shadow-grey">
       <p className="text-[11px] font-medium text-smoky-rose">{verify.original.vi}</p>
       <p lang="vi">
-        <b className="font-semibold">{r.label}:</b> {r.original}
+        <b className="font-semibold">{r.label}:</b> <MealText text={r.original} />
       </p>
       <p className="mt-1.5 text-[11px] font-medium text-smoky-rose">{verify.english}</p>
-      <p>{r.back}</p>
+      <p>
+        <MealText text={r.back} />
+      </p>
     </div>
   );
 }

@@ -72,11 +72,14 @@ for (const device of ["Desktop", "Phone"]) {
       expect(await axe(page)).toEqual([]);
       await noDialing(page);
 
-      await press(page, "Check the translation");
+      await press(page, "Review the translation");
       await expect(you(page)).toContainText(vi ? "1 tablet (500 mg), morning and evening with meals" : "500 mg, with breakfast and with dinner");
       if (vi) {
         await expect(you(page)).toContainText("Flagged by hand for this demo");
-        await expect(you(page).getByRole("button", { name: "Pick the words for the tricky term first" })).toBeDisabled();
+        // The pinned button takes you to the choice; it never moves on without one.
+        await press(page, "Pick the words first");
+        await expect(you(page).getByRole("button", { name: "Use the plainer words" })).toBeFocused();
+        await expect(you(page).getByRole("button", { name: "Use the plainer words" })).toBeInViewport({ ratio: 1 });
         await press(page, "Use the plainer words");
       }
       expect(await axe(page)).toEqual([]);
@@ -196,7 +199,7 @@ test("a missing part of the page: retake, or continue with those lines marked no
   await expect(you(page)).toContainText("Not read. That part of the page is missing from the photo.");
   await expect(you(page)).not.toContainText(/flu vaccine|deltoid|BMP/i);
   for (const n of [17, 18, 19]) await expect(you(page).locator(`[data-line="${n}"]`)).toContainText("Not read");
-  await press(page, "Check the translation");
+  await press(page, "Review the translation");
   await press(page, "Use the plainer words");
   await press(page, "Go to approval");
   await expect(you(page)).not.toContainText("Flu shot");
@@ -326,7 +329,7 @@ test("keyboard only: switches, then the whole way to approval without losing foc
     }
     throw new Error(`Tab never reached ${name}`);
   };
-  for (const name of ["Start the demo", "Skip setup", "Use the demo note", "Next step", "Check the word", "deltoid", "Confirm: deltoid", "Skip the replay", "Check the translation", "Go to approval", "Approve and share 4 cards", "Undo"]) {
+  for (const name of ["Start the demo", "Skip setup", "Use the demo note", "Next step", "Check the word", "deltoid", "Confirm: deltoid", "Skip the replay", "Review the translation", "Go to approval", "Approve and share 4 cards", "Undo"]) {
     await tabTo(name);
     const inside = await page.evaluate(() => !!document.activeElement?.closest('[data-side="you"]'));
     expect(inside, `focus left the screen after ${name}`).toBe(true);
@@ -367,7 +370,7 @@ for (const width of [390, 360]) {
       for (const h of heights) expect(h).toBeGreaterThanOrEqual(48);
       // Skipping the wait follows the cards to their screen.
       await toResults(page);
-      await press(page, "Check the translation");
+      await press(page, "Review the translation");
       await press(page, "Use the plainer words");
       await press(page, "Go to approval");
       await press(page, "Approve and share 4 cards");

@@ -130,13 +130,23 @@ export const own = {
     noFlags: "The AI flagged nothing. Still check each card against the note.",
     unread: "Not read. Part of that line couldn't be read.",
     none: "No cards to check. This note has only a summary.",
-    next: "Check the cards",
+    next: "Review the cards",
   },
 
   check: {
-    eyebrow: "Check the cards",
-    title: "What do these say?",
-    body: "The English is translated back from the card. Compare it with the note, then decide on each card.",
+    eyebrow: "Your review",
+    title: "Review the cards",
+    body: "The English is translated back from each card. Compare it with the note, then decide.",
+    /** What can be changed. No free editing: changed words would be unchecked. */
+    canChange: { label: "What you can change:", text: "a missing time, and tricky words Bridge has plainer ones for. Hold back anything else that looks wrong." },
+    /** The held Vietnamese term on a For line. */
+    term: {
+      use: "Use the plainer words",
+      hint: "Only if the note says this medicine is for bringing blood sugar down. If not, leave the card held and ask an interpreter.",
+      undo: "Go back to the original words",
+      words: "Plainer words",
+      set: "Plainer words added. They're Bridge's fixed words, not by AI. Check the card again.",
+    },
     two: (writer: Provider, checker: Provider) => `Written by ${providerName[writer]}, translated back by ${providerName[checker]}`,
     one: (p: Provider) => `Weaker check: ${providerName[p]} wrote the cards and also checked them. Add the other key for a second opinion.`,
     original: { vi: "Tiếng Việt", es: "Español" } as Record<Lang, string>,
@@ -164,6 +174,7 @@ export const own = {
       time: "The note doesn't say what time to take it. Set it from the bottle or their routine, or the card stays with you.",
       unread: "It uses a line that couldn't be fully read.",
       source: "It doesn't point to a real line in the note.",
+      term: "\u201cHạ đường huyết\u201d can be read as \u201clow blood sugar\u201d, the opposite of what a medicine that lowers it is for.",
       back: "It couldn't be translated back. Ask a professional interpreter about this card.",
       numbers: "A number changed when it was translated back. Ask a professional interpreter about this card.",
     } as Record<Hold, string>,

@@ -12,6 +12,7 @@ import { walkthrough } from "@/content/walkthrough";
 import type { CheckedCard } from "@/lib/own/pipeline";
 import { DesktopLayout, PhoneFrame } from "../Frames";
 import { BaWaitingScreen, ChatHead, nextButton, PreviewTag } from "../screens/Ba";
+import { MealText } from "../MealText";
 import { AppBar, StepContext, type View } from "../screens/Family";
 import { ring, Side, useMedia, useScreenChange } from "../shell";
 import { Button, EmergencyCard, Segmented, TranslationLabel } from "../ui";
@@ -27,7 +28,7 @@ function YourScreen({ o, view, onSeeTheirs }: { o: Own; view: View; onSeeTheirs?
   const p = { o, view };
   switch (o.step) {
     case "keys":
-      return <KeysScreen onKeys={o.unlock} />;
+      return <KeysScreen onKeys={o.unlock} view={view} />;
     case "note":
       return <NoteScreen {...p} />;
     case "run":
@@ -74,7 +75,7 @@ function TheirCard({ o, c }: { o: Own; c: CheckedCard }) {
           {rows.map((r, i) => (
             <p key={i} className="mt-1.5">
               {r.label ? <b className="font-semibold">{r.label}: </b> : null}
-              {r.text}
+              <MealText text={r.text} />
             </p>
           ))}
         </section>
@@ -135,16 +136,16 @@ function OwnPage() {
       ) : (
         <div className="flex min-h-full flex-col">
           <AppBar view={view} label={own.label} />
-          <div className={view === "phone" ? "flex flex-1 flex-col gap-4 px-5 pt-4 pb-6" : `mx-auto flex w-full flex-1 flex-col gap-4 px-8 pt-8 pb-10 ${o.step === "check" ? "max-w-[980px]" : "max-w-[600px]"}`}>{screen}</div>
+          {screen}
         </div>
       )}
     </StepContext.Provider>
   );
 
   return (
-    <div className="flex min-h-svh flex-col bg-tint [--chrome:65px] md:[--chrome:170px]">
+    <div className="flex min-h-svh flex-col bg-tint [--chrome:65px] md:[--chrome:170px] short:[--chrome:122px]">
       <header className="border-b border-line bg-snow">
-        <div className="flex h-16 items-center justify-between gap-2 px-3 md:h-[72px] md:px-8">
+        <div className="flex h-16 items-center justify-between gap-2 px-3 md:h-[72px] short:h-14 md:px-8">
           <Link href="/app" className={`inline-flex min-h-12 min-w-12 items-center gap-2 rounded-lg text-[15px] font-medium text-clay underline-offset-4 hover:underline max-md:justify-center md:pr-2 ${ring}`}>
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
               <path d="M8.5 2.5L4 7l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -167,7 +168,7 @@ function OwnPage() {
         </div>
       </header>
       {/* Hidden on a wide screen until `wide` is known: see AppShell. */}
-      <main ref={stage} className={`mx-auto flex w-full flex-1 justify-center md:gap-6 md:px-6 md:py-5 lg:gap-12 ${wide ? "" : "min-[1180px]:invisible"} ${view === "desktop" ? "max-w-[1600px] xl:gap-8" : ""}`}>
+      <main ref={stage} className={`mx-auto flex w-full flex-1 justify-center md:gap-6 md:px-6 md:py-5 short:py-2.5 lg:gap-12 ${wide ? "" : "min-[1180px]:invisible"} ${view === "desktop" ? "max-w-[1600px] xl:gap-8" : ""}`}>
         {both || now === "you" ? (
           <Side side="you" title={walkthrough.you} className={view === "desktop" ? "flex-1" : "w-full md:max-w-[390px]"}>
             {view === "desktop" ? (

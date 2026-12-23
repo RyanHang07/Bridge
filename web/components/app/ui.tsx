@@ -31,6 +31,32 @@ export function Button({
   );
 }
 
+/**
+ * The way on, in the same place on every caregiver screen: pinned to the bottom, full width on a phone and
+ * bottom right on a computer (so nobody has to look for it). `lead` is what must stay in
+ * view with it (the 911 card, what's held back). `aside` is anything else you can do here: beside
+ * it on a computer, just above on a phone, so only the main button is pinned there.
+ */
+export function ActionBar({ view, lead, aside, children }: { view: "phone" | "desktop"; lead?: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  if (view === "phone")
+    return (
+      <>
+        {aside ? <div className="flex flex-col gap-2.5 px-5 pb-5">{aside}</div> : null}
+        <div data-actions="" className="sticky bottom-0 z-10 flex-none border-t border-line bg-snow px-5 py-3 [&>button]:w-full">
+          {lead ? <div className="mb-2">{lead}</div> : null}
+          {children}
+        </div>
+      </>
+    );
+  return (
+    <div data-actions="" className="sticky bottom-0 z-10 flex flex-none items-end justify-end gap-3 border-t border-line bg-snow px-7 py-4">
+      {lead ? <div className="min-w-0 flex-1">{lead}</div> : null}
+      {aside ? <div className="flex min-h-14 flex-wrap items-center justify-end gap-3">{aside}</div> : null}
+      <div className="flex-none [&>button]:h-14 [&>button]:min-w-[200px] [&>button]:text-[16px]">{children}</div>
+    </div>
+  );
+}
+
 export function PlayIcon({ playing }: { playing: boolean }) {
   return (
     <svg width="16" height="18" viewBox="0 0 14 16" aria-hidden="true">

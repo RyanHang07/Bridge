@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { ITERATIONS, open, seal } from "./vault.ts";
 import { ask, checkKey, ProviderError } from "./providers.ts";
 import { spell, spokenLines } from "./speech.ts";
-import { answerWord, buildCardsPrompt, checkCards, checkSummary, emergencyLines, matchBack, numbersMatch, numbersNotInNote, outputSchema, roles, tidyReading, withTime, type Card } from "./pipeline.ts";
+import { answerWord, buildCardsPrompt, checkCards, checkSummary, emergencyLines, matchBack, numbersMatch, numbersNotInNote, outputSchema, roles, tidyReading, withPlain, withTime, type Card } from "./pipeline.ts";
 
 const keys = { anthropic: "test-claude-key", google: "test-gemini-key" };
 
@@ -83,14 +83,40 @@ test("numbers: a changed, lost or added dose is caught; once counts as 1", () =>
 
 test("cards: held when a check fails, and the tricky term is flagged even when the English looks right", () => {
   const one = (c: Card, b: object | null = back) => checkCards([c], [b as never], note, "vi")[0];
-  assert.equal(one(med).hold, null);
-  assert.deepEqual(one(med).warnings.map((w) => w.kind), ["tricky"]);
+  const plain = { ...med, for: "Giúp giảm đường trong máu" } as Card;
+  assert.equal(one(plain).hold, null);
+  assert.deepEqual(one({ ...plain, call_doctor_if: "Bị hạ đường huyết" } as Card, { ...back, call_doctor_if: "Low blood sugar" }).warnings.map((w) => w.kind), ["tricky"]);
   assert.equal(one(med, null).hold, "back");
   assert.equal(one(med, { ...back, take: "1 tablet (50 mg)" }).hold, "numbers");
   assert.equal(one({ ...med, sources: [] } as Card).hold, "source");
   assert.equal(one({ ...med, sources: [44] } as Card).hold, "source");
   assert.equal(one({ ...med, sources: [1, 2] } as Card).hold, "unread");
-  assert.equal(one({ ...med, time_pending: true } as Card).hold, "time");
+  assert.equal(one({ ...plain, time_pending: true } as Card).hold, "time");
+});
+
+test("the tricky term on a For line holds the card; plainer words are offered only when the medicine lowers sugar", () => {
+  const one = (c: Card, b: object = back) => checkCards([c], [b as never], note, "vi")[0];
+  const held = one(med);
+  assert.equal(held.hold, "term");
+  assert.deepEqual(held.warnings, []); // said once, by the hold
+  const ok = withPlain(held);
+  assert.equal(ok.hold, null);
+  assert.equal(ok.text.for, "Thuốc giúp giảm đường trong máu");
+  assert.equal(ok.back?.for, "Medicine helps reduce sugar in blood");
+  // Inside a longer line only the term changes, so no fact is lost. Letters written the other Unicode way count too.
+  const long = withPlain(one({ ...med, for: "Trị tiểu đường, giúp hạ đường huyết".normalize("NFD") } as Card, { ...back, for: "For diabetes, helps lower blood sugar" }));
+  assert.equal(long.text.for, "Trị tiểu đường, giúp giảm đường trong máu");
+  assert.equal(long.back?.for, "For diabetes, helps lower blood sugar");
+  // A medicine for low blood sugar never gets words that say it lowers sugar.
+  for (const f of ["Low blood sugar", "Treats low blood sugar", "Hypoglycemia", "Raises blood sugar when it is lower"]) {
+    const c = one(med, { ...back, for: f });
+    assert.equal(c.hold, "term", f);
+    assert.equal(withPlain(c).hold, "term", f);
+  }
+  // Then the time, if the note gave none.
+  const both = withPlain(one({ ...med, time_pending: true } as Card));
+  assert.equal(both.hold, "time");
+  assert.equal(withTime(both, "morning", "vi").hold, null);
 });
 
 test("back-translation: a missing line or a different card count matches nothing", () => {

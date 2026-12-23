@@ -1,7 +1,7 @@
 // Unit tests for the 911 keyword check. Run: npm test (from web/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { find911InMessage, find911Keywords, plainSymptoms, shouldShow911Banner } from './emergency-keywords.ts';
+import { find911ForCard, find911InMessage, find911Keywords, plainSymptoms, shouldShow911Banner } from './emergency-keywords.ts';
 
 const fires = (line: string) => shouldShow911Banner([line]);
 
@@ -146,4 +146,28 @@ test('the card says the signs in plain words, each once', () => {
 test('every note keyword except 911 has plain words', () => {
   const lines = ['chest pain', 'trouble breathing', 'short of breath', 'fainting', 'confusion', "can't keep meds down", 'đau ngực', 'khó thở', 'ngất', 'lú lẫn', 'nôn hết thuốc', 'dolor de pecho', 'falta de aire', 'desmayo', 'confundida', 'vomita las pastillas', 'CP', 'SOB'];
   for (const l of lines) assert.equal(plainSymptoms(find911Keywords([l])).length, 1, l);
+});
+
+const card = (...lines: string[]) => plainSymptoms(find911ForCard(lines));
+
+test("the 911 card lists the signs on the note's own 911 line, not a sign the note handles another way", () => {
+  const note = [' Hypoglycemia sx reviewed: shaky, sweaty, confused -> eat', '   sugar, recheck.', ' RTC/911: CP, SOB, syncope.'];
+  assert.deepEqual(card(...note), ['chest pain', 'trouble breathing', 'fainting']);
+  assert.deepEqual(find911ForCard(note).map((h) => h.line).filter((n) => n !== 3), []);
+  // On the 911 line itself, confusion counts.
+  assert.deepEqual(card("ED/911: worse SOB, confusion, CP, can't keep meds down."), ['chest pain', 'trouble breathing', 'confusion', "can't keep medicine down"]);
+});
+
+test('the 911 card keeps wrapped lines and lists whole', () => {
+  assert.deepEqual(card('Call 911 for chest pain,', '  fainting or confusion.', 'Pt was confused last week.'), ['chest pain', 'fainting', 'confusion']);
+  assert.deepEqual(card('Call 911 if you have:', '- chest pain', '- trouble breathing', '- confusion', '', 'Eat well.'), ['chest pain', 'trouble breathing', 'confusion']);
+  assert.deepEqual(card('Chest pain or fainting:', 'call 911.'), ['chest pain', 'fainting']);
+});
+
+test('the 911 card shows every sign when no 911 line names one', () => {
+  assert.deepEqual(card('Clinic (408) 555-0911', 'Go to ER if CP or syncope.'), ['chest pain', 'fainting']);
+  assert.deepEqual(card('Call 911 for slurred speech.', 'Go to ER if CP.'), ['chest pain']);
+  assert.deepEqual(card('Return if SOB.'), ['trouble breathing']);
+  // Signs on an ER line count beside a 911 line.
+  assert.deepEqual(card('Call 911 for CP.', 'Eat well.', 'Go to the ER for confusion.', 'Dizzy, short of breath on stairs in May.'), ['chest pain', 'confusion']);
 });

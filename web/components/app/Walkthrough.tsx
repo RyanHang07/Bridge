@@ -200,7 +200,7 @@ export function WalkthroughBar({ w }: { w: ReturnType<typeof useWalkthrough> }) 
   const c = chapters[w.chapter];
   return (
     <section aria-label={copy.label} className="z-10 flex-none border-line bg-snow max-md:order-last max-md:border-t md:border-b">
-      <div className="mx-auto flex items-center gap-x-8 gap-y-2 px-5 py-3 max-md:h-[136px] max-md:flex-col max-md:items-stretch max-md:justify-between md:h-[88px] md:px-8">
+      <div className="mx-auto flex items-center gap-x-8 gap-y-2 px-5 py-3 max-md:h-[136px] max-md:flex-col max-md:items-stretch max-md:justify-between md:h-[88px] md:px-8 short:h-16 short:py-1">
         <div className="min-w-0 flex-1">
           <ol className="flex items-center gap-x-4 max-xl:hidden">
             {chapters.map((x, i) => (
@@ -221,7 +221,7 @@ export function WalkthroughBar({ w }: { w: ReturnType<typeof useWalkthrough> }) 
               </li>
             ))}
           </ol>
-          <p className="text-[13px] text-smoky-rose xl:hidden">
+          <p className="text-[13px] text-smoky-rose short:hidden xl:hidden">
             {w.chapter + 1} of {chapters.length} · {c.who === "you" ? copy.you : copy.lovedOne} · {c.title}
           </p>
           <p role="status" className="mt-1 text-[16px] leading-snug text-shadow-grey max-md:text-[15px]">

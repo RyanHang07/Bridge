@@ -22,7 +22,7 @@ export const ring = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_
 export function Side({ side, title, children, className = "" }: { side: "you" | "loved-one"; title: string; children: ReactNode; className?: string }) {
   return (
     <div data-side={side} className={`min-w-0 ${className}`}>
-      <p aria-hidden="true" className="mb-2 text-center text-[14px] font-semibold text-shadow-grey max-md:hidden">
+      <p aria-hidden="true" className="mb-2 short:mb-1 text-center text-[14px] font-semibold text-shadow-grey max-md:hidden">
         {title}
       </p>
       {children}

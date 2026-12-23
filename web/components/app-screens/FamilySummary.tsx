@@ -1,5 +1,6 @@
 import { split } from "@/content/app";
 import { outputs, summarySections } from "@/content/demo/case1";
+import { MealText } from "@/components/app/MealText";
 import { EmergencyCard } from "@/components/app/ui";
 import { CiteText, fakeButton, Head, hiddenLayer, layer, Words } from "./parts";
 
@@ -35,7 +36,7 @@ export function FamilySummaryScreen() {
             const r = outputs.vi.family_summary[i];
             return (
               <p key={i}>
-                <Words text={r.text} />
+                <MealText text={r.text} render={(s) => <Words text={s} />} icon={(n) => <span data-word="">{n}</span>} />
                 <CiteText lines={r.sources} />
               </p>
             );

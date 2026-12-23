@@ -21,7 +21,7 @@ export const demoLabel = "Demo: made-up visit note";
 /** Your side's steps, shown at the top right on desktop so you always know where you are. */
 export const yourSteps = {
   label: "Your steps",
-  names: ["Set up", "Add the note", "Read it", "Check", "Approve"],
+  names: ["Set up", "Add the note", "Read it", "Review", "Approve"],
   now: (i: number, n: number, name: string) => `Step ${i + 1} of ${n}: ${name}`,
   done: "All steps done",
   before: (n: number) => `${n} steps`,
@@ -135,8 +135,8 @@ export const split = {
   tabs: ["Summary", "Cards", "Note"],
   /** Desktop, in the app: one area at a time, chosen across the top. */
   deskTabs: { summary: "Summary", ask: "Ask", share: "Before sharing" },
-  shareHint: "What to check, and the cards your loved one will get. Then check the translation.",
-  next: "Check the translation",
+  shareHint: "What to check, and the cards your loved one will get. Then review the translation.",
+  next: "Review the translation",
   emergencyTitle: "Call 911 for:",
   emergencyText: "chest pain, trouble breathing, or fainting.",
 };
@@ -169,12 +169,18 @@ export const chat = {
   ready: "Bridge is ready",
 };
 
-/** Check the translation. */
+/** The review: check the translation. */
 export const verify = {
-  eyebrow: "Check the card",
-  title: "What does this say?",
-  body: "Another AI translated the card back into English, line by line, so you can check it.",
-  backBy: { vi: "Back-translated by Claude", es: "Back-translated by Gemini" } as Record<Lang, string>,
+  eyebrow: "Your review",
+  title: "Review the translation",
+  body: "A second AI put the card back into English. Check that it says what the note says.",
+  /** What can be changed, and where. Bridge has no free editing: changed words would be unchecked. */
+  change: {
+    label: "What you can change:",
+    tricky: "the tricky words here, and the amlodipine time on the next screen.",
+    none: "the amlodipine time, on the next screen. This card has no tricky words.",
+  },
+  backBy: { vi: "Back in English, by Claude", es: "Back in English, by Gemini" } as Record<Lang, string>,
   original: { vi: "Tiếng Việt", es: "Español" } as Record<Lang, string>,
   english: "In English",
   high: "Matches the note",
@@ -184,10 +190,10 @@ export const verify = {
   hear: "Hear the card",
   hearStop: "Pause",
   hearHint: "The same voice your loved one hears",
-  sources: "Learn more on MedlinePlus",
+  sources: "On MedlinePlus",
   next: "Go to approval",
-  pickFirst: "Pick the words for the tricky term first",
-  approveLater: "Next: a caregiver approves before anything reaches your loved one",
+  pickFirst: "Pick the words first",
+  more: "Learn more",
 };
 
 /** The caregiver's approval, with a 10 second undo. A card with no time set stays held. */
@@ -197,6 +203,7 @@ export const approve = {
   body: "You're approving that it gets shared. The translation is by AI and not reviewed by a translator.",
   ready: "Ready to share",
   held: "Held back",
+  notShared: "Not shared:",
   heldWhy: "The note doesn't say when to take it. It stays here until a caregiver sets a time.",
   items: { metformin: "Metformin 500 mg", lowSugar: "Low blood sugar steps", emergency: "When to call 911", flu: "Flu shot today", amlodipine: "Amlodipine 5 mg" },
   button: (n: number) => `Approve and share ${n} cards`,
